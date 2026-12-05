@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#FF8A3D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LITTLE GENIUS v2" />
+  <title>LITTLE GENIUS v2 — Dengar Bunyi, Gabung Bunyi, Mula Membaca!</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-story: #FFF9F2;
+      --card-bevel: 0 6px 0 rgba(0, 0, 0, 0.08), 0 12px 24px rgba(15, 23, 42, 0.06);
+    }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body {
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top left, #FFF7ED, #FFFBEB 45%, #F0F9FF 100%);
+      color: #1E293B;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      user-select: none;
+    }
+    .font-display { font-family: 'Fredoka', 'Nunito', sans-serif; }
+    .bevel-card {
+      box-shadow: var(--card-bevel);
+      border-bottom-width: 4px;
+    }
+    .btn-bouncy {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+    }
+    .btn-bouncy:active {
+      transform: scale(0.95) translateY(2px);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .animate-float { animation: floatSlow 3.2s ease-in-out infinite; }
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.3s ease-out forwards; }
+    .word-highlight {
+      background-color: #FEF08A;
+      color: #B45309;
+      border-radius: 0.6rem;
+      padding: 0.1rem 0.45rem;
+      transform: scale(1.08);
+      display: inline-block;
+      transition: all 0.2s ease;
+    }
+    .tile-active {
+      background: linear-gradient(135deg, #FDE047, #FB923C) !important;
+      color: #FFFFFF !important;
+      transform: scale(1.14) !important;
+      box-shadow: 0 10px 25px rgba(251, 146, 60, 0.45) !important;
+    }
+    .confetti-piece {
+      position: fixed;
+      width: 11px;
+      height: 11px;
+      top: -15px;
+      z-index: 100;
+      pointer-events: none;
+      animation: confettiFall 2.2s linear forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+    }
+    canvas#trace-canvas {
+      touch-action: none;
+      background: #FFFFFF;
+      border-radius: 1.5rem;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Main App Container -->
+  <div id="app" class="flex-1 flex flex-col w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-5"></div>
+
+  <!-- Global Modal Container -->
+  <div id="modal-root"></div>
+
+  <!-- Gentle Feedback Toast -->
+  <div id="toast-root" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-4"></div>
+
+  <script>
+    /* =========================================================================
+       1. SVG MASCOT & ORIGINAL ILLUSTRATIONS
+       ========================================================================= */
+    const BUBU_SVG = (mood = 'happy') => `
+      <svg viewBox="0 0 140 140" class="w-full h-full drop-shadow-md">
+        <path d="M35 42 L24 18 L52 32 Z" fill="#D97706"/>
+        <path d="M105 42 L116 18 L88 32 Z" fill="#D97706"/>
+        <ellipse cx="70" cy="82" rx="46" ry="48" fill="#F59E0B"/>
+        <ellipse cx="70" cy="95" rx="30" ry="30" fill="#FEF3C7"/>
+        <path d="M56 88 Q62 93 68 88 M72 88 Q78 93 84 88 M62 100 Q70 106 78 100" stroke="#F59E0B" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <ellipse cx="26" cy="85" rx="14" ry="24" fill="#D97706" transform="${mood === 'clapping' ? 'rotate(-38 26 85)' : 'rotate(12 26 85)'}"/>
+        <ellipse cx="114" cy="85" rx="14" ry="24" fill="#D97706" transform="${mood === 'clapping' ? 'rotate(38 114 85)' : 'rotate(-12 114 85)'}"/>
+        <circle cx="52" cy="60" r="18" fill="#FFFFFF"/>
+        <circle cx="88" cy="60" r="18" fill="#FFFFFF"/>
+        <circle cx="54" cy="60" r="9" fill="#1E293B"/>
+        <circle cx="86" cy="60" r="9" fill="#1E293B"/>
+        <circle cx="57" cy="56" r="3" fill="#FFFFFF"/>
+        <circle cx="89" cy="56" r="3" fill="#FFFFFF"/>
+        <circle cx="36" cy="72" r="6" fill="#FDA4AF" opacity="0.75"/>
+        <circle cx="104" cy="72" r="6" fill="#FDA4AF" opacity="0.75"/>
+        <path d="M63 68 L77 68 L70 80 Z" fill="#EA580C"/>
+        <path d="M40 30 L70 18 L100 30 L70 42 Z" fill="#2563EB"/>
+        <rect x="52" y="34" width="36" height="8" rx="3" fill="#1D4ED8"/>
+        <line x1="98" y1="30" x2="104" y2="46" stroke="#FACC15" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="104" cy="48" r="4" fill="#FACC15"/>
+        <path d="M52 126 L46 134 M52 126 L52 135 M52 126 L58 134" stroke="#EA580C" stroke-width="4" stroke-linecap="round"/>
+        <path d="M88 126 L82 134 M88 126 L88 135 M88 126 L94 134" stroke="#EA580C" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+    `;
+
+    // Malaysian Animal Stickers (Bonus Feature #4)
+    const MALAYSIA_STICKERS = [
+      { id: 'kancil', name: 'Sang Kancil', emoji: '🦌', cost: 5, fact: 'Haiwan pintar dalam cerita rakyat Malaysia!' },
+      { id: 'harimau', name: 'Harimau Malaya', emoji: '🐯', cost: 10, fact: 'Kucing besar kebanggaan hutan Malaysia!' },
+      { id: 'orangutan', name: 'Orang Utan', emoji: '🦧', cost: 15, fact: 'Suka memanjat pokok tinggi di Borneo!' },
+      { id: 'penyu', name: 'Penyu Belimbing', emoji: '🐢', cost: 20, fact: 'Berenang jauh di lautan Terengganu!' },
+      { id: 'enggang', name: 'Burung Enggang', emoji: '🦜', cost: 25, fact: 'Burung megah negeri Sarawak!' },
+      { id: 'tapir', name: 'Tapir Malaya', emoji: '🐾', cost: 30, fact: 'Berwarna hitam dan putih yang unik!' },
+      { id: 'beruang', name: 'Beruang Matahari', emoji: '🐻', cost: 35, fact: 'Beruang terkecil di dunia, suka madu!' },
+      { id: 'badak', name: 'Badak Sumbu', emoji: '🦏', cost: 40, fact: 'Haiwan hutan tropika yang sangat kuat!' }
+    ];
+
+    /* =========================================================================
+       2. COMPLETE PHONICS CURRICULUM (BM 8 STAGES + EN 7 GROUPS)
+       ========================================================================= */
+
+    // BAHASA MELAYU (100% Original, Inspired by Bacalah Anakku + KP2026 BM 3.2.1 - BM 3.2.6)
+    const BM_STAGES = [
+      {
+        id: 1, code: 'BM 3.2.1', title: 'Vokal Asas', desc: 'a, i, u', color: 'from-orange-400 to-amber-500', icon: '🌟',
+        items: [
+          { id: 'a', sym: 'a', upper: 'A', speak: 'aaa', cue: '/a/', ex: 'ayam', emoji: '🐔' },
+          { id: 'i', sym: 'i', upper: 'I', speak: 'iii', cue: '/i/', ex: 'ikan', emoji: '🐟' },
+          { id: 'u', sym: 'u', upper: 'U', speak: 'uuu', cue: '/u/', ex: 'ular', emoji: '🐍' }
+        ]
+      },
+      {
+        id: 2, code: 'BM 3.2.2', title: 'Konsonan Awal', desc: 'b, n, m, k, s', color: 'from-sky-400 to-blue-500', icon: '🎈',
+        items: [
+          { id: 'b', sym: 'b', upper: 'B', speak: 'beh', cue: '/b/', ex: 'bola', emoji: '⚽' },
+          { id: 'n', sym: 'n', upper: 'N', speak: 'nnn', cue: '/n/', ex: 'nasi', emoji: '🍚' },
+          { id: 'm', sym: 'm', upper: 'M', speak: 'mmm', cue: '/m/', ex: 'mata', emoji: '👀' },
+          { id: 'k', sym: 'k', upper: 'K', speak: 'keh', cue: '/k/', ex: 'kaki', emoji: '🦶' },
+          { id: 's', sym: 's', upper: 'S', speak: 'sss', cue: '/s/', ex: 'susu', emoji: '🥛' }
+        ]
+      },
+      {
+        id: 3, code: 'BM 3.2.2', title: 'Konsonan Seterusnya', desc: 'c, d, t, l, r', color: 'from-emerald-400 to-green-500', icon: '🍀',
+        items: [
+          { id: 'c', sym: 'c', upper: 'C', speak: 'ceh', cue: '/c/', ex: 'cawan', emoji: '☕' },
+          { id: 'd', sym: 'd', upper: 'D', speak: 'deh', cue: '/d/', ex: 'dadu', emoji: '🎲' },
+          { id: 't', sym: 't', upper: 'T', speak: 'teh', cue: '/t/', ex: 'topi', emoji: '🧢' },
+          { id: 'l', sym: 'l', upper: 'L', speak: 'lll', cue: '/l/', ex: 'lampu', emoji: '💡' },
+          { id: 'r', sym: 'r', upper: 'R', speak: 'rrr', cue: '/r/', ex: 'roti', emoji: '🍞' }
+        ]
+      },
+      {
+        id: 4, code: 'BM 3.2.2', title: 'Vokal e, o & p, g, h, j', desc: 'e (pepet/taling), o, p, g, h, j', color: 'from-violet-400 to-purple-500', icon: '🎨',
+        items: [
+          { id: 'e_pepet', sym: 'e', upper: 'E', speak: 'er', cue: '/ə/ pepet', ex: 'emak', emoji: '👩' },
+          { id: 'e_taling', sym: 'é', upper: 'É', speak: 'eh', cue: '/e/ taling', ex: 'epal', emoji: '🍎' },
+          { id: 'o', sym: 'o', upper: 'O', speak: 'ooo', cue: '/o/', ex: 'oren', emoji: '🍊' },
+          { id: 'p', sym: 'p', upper: 'P', speak: 'peh', cue: '/p/', ex: 'pasu', emoji: '🪴' },
+          { id: 'g', sym: 'g', upper: 'G', speak: 'geh', cue: '/g/', ex: 'gigi', emoji: '🦷' },
+          { id: 'h', sym: 'h', upper: 'H', speak: 'hhh', cue: '/h/', ex: 'hati', emoji: '❤️' },
+          { id: 'j', sym: 'j', upper: 'J', speak: 'jeh', cue: '/j/', ex: 'jari', emoji: '🖐️' }
+        ]
+      },
+      {
+        id: 5, code: 'BM 3.2.2', title: 'Konsonan Tambahan', desc: 'y, w, f, v, z', color: 'from-pink-400 to-rose-500', icon: '🦋',
+        items: [
+          { id: 'y', sym: 'y', upper: 'Y', speak: 'yeh', cue: '/y/', ex: 'yoyo', emoji: '🪀' },
+          { id: 'w', sym: 'w', upper: 'W', speak: 'weh', cue: '/w/', ex: 'wau', emoji: '🪁' },
+          { id: 'f', sym: 'f', upper: 'F', speak: 'fff', cue: '/f/', ex: 'foto', emoji: '📷' },
+          { id: 'v', sym: 'v', upper: 'V', speak: 'vvv', cue: '/v/', ex: 'van', emoji: '🚐' },
+          { id: 'z', sym: 'z', upper: 'Z', speak: 'zzz', cue: '/z/', ex: 'zirafah', emoji: '🦒' }
+        ]
+      },
+      {
+        id: 6, code: 'BM 3.2.3', title: 'Digraf & Diftong', desc: 'ng, ny, sy, kh, ai, au, oi', color: 'from-teal-400 to-cyan-500', icon: '✨',
+        items: [
+          { id: 'ng', sym: 'ng', upper: 'NG', speak: 'nggg', cue: '/ŋ/', ex: 'singa', emoji: '🦁' },
+          { id: 'ny', sym: 'ny', upper: 'NY', speak: 'nyeh', cue: '/ɲ/', ex: 'nyamuk', emoji: '🦟' },
+          { id: 'sy', sym: 'sy', upper: 'SY', speak: 'shhh', cue: '/ʃ/', ex: 'syiling', emoji: '🪙' },
+          { id: 'kh', sym: 'kh', upper: 'KH', speak: 'khhh', cue: '/x/', ex: 'khemah', emoji: '⛺' },
+          { id: 'ai', sym: 'ai', upper: 'AI', speak: 'ai', cue: '/ai/', ex: 'kedai', emoji: '🏪' },
+          { id: 'au', sym: 'au', upper: 'AU', speak: 'au', cue: '/au/', ex: 'pulau', emoji: '🏝️' },
+          { id: 'oi', sym: 'oi', upper: 'OI', speak: 'oi', cue: '/oi/', ex: 'kaloi', emoji: '🐠' }
+        ]
+      },
+      { id: 7, code: 'BM 3.2.4', title: 'Suku Kata & Perkataan', desc: 'KV, KVK, KV+KV, KV+KVK', color: 'from-indigo-400 to-blue-600', icon: '🧩' },
+      { id: 8, code: 'BM 3.2.6', title: 'Ayat & Cerita Bergambar', desc: 'Baca ayat & cerita asli', color: 'from-yellow-400 to-orange-500', icon: '📚' }
+    ];
+
+    const ALL_BM_PHONEMES = BM_STAGES.slice(0, 6).flatMap(s => s.items);
+
+    const BM_WORDS = [
+      { word: 'mama', parts: ['ma', 'ma'], emoji: '👩', type: 'KV+KV' },
+      { word: 'mana', parts: ['ma', 'na'], emoji: '🗺️', type: 'KV+KV' },
+      { word: 'buku', parts: ['bu', 'ku'], emoji: '📘', type: 'KV+KV' },
+      { word: 'bola', parts: ['bo', 'la'], emoji: '⚽', type: 'KV+KV' },
+      { word: 'mata', parts: ['ma', 'ta'], emoji: '👀', type: 'KV+KV' },
+      { word: 'susu', parts: ['su', 'su'], emoji: '🥛', type: 'KV+KV' },
+      { word: 'kaki', parts: ['ka', 'ki'], emoji: '🦶', type: 'KV+KV' },
+      { word: 'nasi', parts: ['na', 'si'], emoji: '🍚', type: 'KV+KV' },
+      { word: 'batu', parts: ['ba', 'tu'], emoji: '🪨', type: 'KV+KV' },
+      { word: 'dadu', parts: ['da', 'du'], emoji: '🎲', type: 'KV+KV' },
+      { word: 'topi', parts: ['to', 'pi'], emoji: '🧢', type: 'KV+KV' },
+      { word: 'roti', parts: ['ro', 'ti'], emoji: '🍞', type: 'KV+KV' },
+      { word: 'gigi', parts: ['gi', 'gi'], emoji: '🦷', type: 'KV+KV' },
+      { word: 'jari', parts: ['ja', 'ri'], emoji: '🖐️', type: 'KV+KV' },
+      { word: 'pasu', parts: ['pa', 'su'], emoji: '🪴', type: 'KV+KV' },
+      { word: 'bas', parts: ['b', 'a', 's'], emoji: '🚌', type: 'KVK' },
+      { word: 'jam', parts: ['j', 'a', 'm'], emoji: '⏰', type: 'KVK' },
+      { word: 'kek', parts: ['k', 'e', 'k'], emoji: '🎂', type: 'KVK' },
+      { word: 'van', parts: ['v', 'a', 'n'], emoji: '🚐', type: 'KVK' },
+      { word: 'zip', parts: ['z', 'i', 'p'], emoji: '🤐', type: 'KVK' },
+      { word: 'kapal', parts: ['ka', 'pal'], emoji: '🚢', type: 'KV+KVK' },
+      { word: 'kasut', parts: ['ka', 'sut'], emoji: '👟', type: 'KV+KVK' },
+      { word: 'cawan', parts: ['ca', 'wan'], emoji: '☕', type: 'KV+KVK' },
+      { word: 'bulan', parts: ['bu', 'lan'], emoji: '🌙', type: 'KV+KVK' },
+      { word: 'pokok', parts: ['po', 'kok'], emoji: '🌳', type: 'KV+KVK' }
+    ];
+
+    const BM_SENTENCES = [
+      { text: 'Mama ada buku baru.', words: ['Mama', 'ada', 'buku', 'baru.'], emoji: '📘' },
+      { text: 'Ini bola biru saya.', words: ['Ini', 'bola', 'biru', 'saya.'], emoji: '⚽' },
+      { text: 'Saya suka minum susu.', words: ['Saya', 'suka', 'minum', 'susu.'], emoji: '🥛' },
+      { text: 'Bapa naik bas kuning.', words: ['Bapa', 'naik', 'bas', 'kuning.'], emoji: '🚌' },
+      { text: 'Adik makan roti sedap.', words: ['Adik', 'makan', 'roti', 'sedap.'], emoji: '🍞' }
+    ];
+
+    const BM_STORIES = [
+      {
+        title: 'Bola Baru Mimi',
+        pages: [
+          { words: ['Ini', 'Mimi.', 'Mimi', 'ada', 'bola', 'baru.'], emoji: '⚽' },
+          { words: ['Bola', 'Mimi', 'warna', 'biru', 'dan', 'laju.'], emoji: '🔵' },
+          { words: ['Mimi', 'main', 'bola', 'di', 'padang', 'bersama', 'mama.'], emoji: '👩' },
+          { words: ['Mimi', 'sangat', 'gembira', 'hari', 'ini!'], emoji: '🌟' }
+        ]
+      },
+      {
+        title: 'Susu untuk Kiki',
+        pages: [
+          { words: ['Ini', 'Kiki.', 'Kiki', 'kucing', 'yang', 'comel.'], emoji: '🐱' },
+          { words: ['Kiki', 'suka', 'minum', 'susu', 'segar.'], emoji: '🥛' },
+          { words: ['Mama', 'tuang', 'susu', 'di', 'dalam', 'cawan.'], emoji: '☕' },
+          { words: ['Kiki', 'minum', 'sampai', 'habis.', 'Terima', 'kasih', 'mama!'], emoji: '❤️' }
+        ]
+      }
+    ];
+
+    // ENGLISH SYSTEMATIC PHONICS (7 Full Groups)
+    const EN_GROUPS = [
+      {
+        id: 1, title: 'Group 1: s, a, t, p, i, n', desc: 'First pure sounds', color: 'from-sky-400 to-blue-500', icon: '🌟',
+        items: [
+          { id: 's', sym: 's', upper: 'S', speak: 'sss', cue: '/s/', ex: 'sun', emoji: '☀️' },
+          { id: 'a', sym: 'a', upper: 'A', speak: 'ah', cue: '/æ/', ex: 'ant', emoji: '🐜' },
+          { id: 't', sym: 't', upper: 'T', speak: 'tuh', cue: '/t/', ex: 'top', emoji: '🪀' },
+          { id: 'p', sym: 'p', upper: 'P', speak: 'puh', cue: '/p/', ex: 'pin', emoji: '📌' },
+          { id: 'i', sym: 'i', upper: 'I', speak: 'ih', cue: '/ɪ/', ex: 'igloo', emoji: '🏠' },
+          { id: 'n', sym: 'n', upper: 'N', speak: 'nnn', cue: '/n/', ex: 'net', emoji: '🥅' }
+        ]
+      },
+      {
+        id: 2, title: 'Group 2: c, k, e, h, r, m, d', desc: 'Building more sounds', color: 'from-cyan-400 to-teal-500', icon: '🎈',
+        items: [
+          { id: 'c', sym: 'c', upper: 'C', speak: 'kuh', cue: '/k/', ex: 'cat', emoji: '🐱' },
+          { id: 'k', sym: 'k', upper: 'K', speak: 'kuh', cue: '/k/', ex: 'kite', emoji: '🪁' },
+          { id: 'e', sym: 'e', upper: 'E', speak: 'eh', cue: '/e/', ex: 'egg', emoji: '🥚' },
+          { id: 'h', sym: 'h', upper: 'H', speak: 'huh', cue: '/h/', ex: 'hat', emoji: '🎩' },
+          { id: 'r', sym: 'r', upper: 'R', speak: 'rrr', cue: '/r/', ex: 'rat', emoji: '🐀' },
+          { id: 'm', sym: 'm', upper: 'M', speak: 'mmm', cue: '/m/', ex: 'mat', emoji: '🧶' },
+          { id: 'd', sym: 'd', upper: 'D', speak: 'duh', cue: '/d/', ex: 'dog', emoji: '🐶' }
+        ]
+      },
+      {
+        id: 3, title: 'Group 3: g, o, u, l, f, b', desc: 'Expanding vocabulary', color: 'from-emerald-400 to-green-500', icon: '🍀',
+        items: [
+          { id: 'g', sym: 'g', upper: 'G', speak: 'guh', cue: '/g/', ex: 'goat', emoji: '🐐' },
+          { id: 'o', sym: 'o', upper: 'O', speak: 'aw', cue: '/ɒ/', ex: 'octopus', emoji: '🐙' },
+          { id: 'u', sym: 'u', upper: 'U', speak: 'uh', cue: '/ʌ/', ex: 'umbrella', emoji: '☂️' },
+          { id: 'l', sym: 'l', upper: 'L', speak: 'lll', cue: '/l/', ex: 'lion', emoji: '🦁' },
+          { id: 'f', sym: 'f', upper: 'F', speak: 'fff', cue: '/f/', ex: 'fish', emoji: '🐟' },
+          { id: 'b', sym: 'b', upper: 'B', speak: 'buh', cue: '/b/', ex: 'bug', emoji: '🐞' }
+        ]
+      },
+      {
+        id: 4, title: 'Group 4: j, z, w, v, y, x, q', desc: 'All remaining letters', color: 'from-violet-400 to-purple-500', icon: '🎨',
+        items: [
+          { id: 'j', sym: 'j', upper: 'J', speak: 'juh', cue: '/dʒ/', ex: 'jam', emoji: '🍓' },
+          { id: 'z', sym: 'z', upper: 'Z', speak: 'zzz', cue: '/z/', ex: 'zebra', emoji: '🦓' },
+          { id: 'w', sym: 'w', upper: 'W', speak: 'wuh', cue: '/w/', ex: 'web', emoji: '🕸️' },
+          { id: 'v', sym: 'v', upper: 'V', speak: 'vvv', cue: '/v/', ex: 'van', emoji: '🚐' },
+          { id: 'y', sym: 'y', upper: 'Y', speak: 'yuh', cue: '/j/', ex: 'yak', emoji: '🐃' },
+          { id: 'x', sym: 'x', upper: 'X', speak: 'ks', cue: '/ks/', ex: 'box', emoji: '📦' },
+          { id: 'q', sym: 'qu', upper: 'QU', speak: 'kwuh', cue: '/kw/', ex: 'queen', emoji: '👑' }
+        ]
+      },
+      {
+        id: 5, title: 'Group 5: Digraphs', desc: 'sh, ch, th, ck, ee, oo', color: 'from-pink-400 to-rose-500', icon: '✨',
+        items: [
+          { id: 'sh', sym: 'sh', upper: 'SH', speak: 'shhh', cue: '/ʃ/', ex: 'ship', emoji: '🚢' },
+          { id: 'ch', sym: 'ch', upper: 'CH', speak: 'chuh', cue: '/tʃ/', ex: 'chick', emoji: '🐥' },
+          { id: 'th', sym: 'th', upper: 'TH', speak: 'thhh', cue: '/θ/', ex: 'thumb', emoji: '👍' },
+          { id: 'ck', sym: 'ck', upper: 'CK', speak: 'kuh', cue: '/k/', ex: 'duck', emoji: '🦆' },
+          { id: 'ee', sym: 'ee', upper: 'EE', speak: 'eee', cue: '/iː/', ex: 'bee', emoji: '🐝' },
+          { id: 'oo', sym: 'oo', upper: 'OO', speak: 'ooo', cue: '/uː/', ex: 'moon', emoji: '🌙' }
+        ]
+      },
+      { id: 6, title: 'Group 6: CVC & Sight Words', desc: 'Blend words & helper words', color: 'from-amber-400 to-orange-500', icon: '🧩' },
+      { id: 7, title: 'Group 7: Sentences & Stories', desc: 'Read aloud with highlights', color: 'from-indigo-400 to-blue-600', icon: '📖' }
+    ];
+
+    const ALL_EN_PHONEMES = EN_GROUPS.slice(0, 5).flatMap(g => g.items);
+
+    const EN_WORDS = [
+      { word: 'sat', parts: ['s', 'a', 't'], speakParts: ['sss', 'ah', 'tuh'], emoji: '🪑' },
+      { word: 'pin', parts: ['p', 'i', 'n'], speakParts: ['puh', 'ih', 'nnn'], emoji: '📌' },
+      { word: 'cat', parts: ['c', 'a', 't'], speakParts: ['kuh', 'ah', 'tuh'], emoji: '🐱' },
+      { word: 'dog', parts: ['d', 'o', 'g'], speakParts: ['duh', 'aw', 'guh'], emoji: '🐶' },
+      { word: 'pan', parts: ['p', 'a', 'n'], speakParts: ['puh', 'ah', 'nnn'], emoji: '🍳' },
+      { word: 'hat', parts: ['h', 'a', 't'], speakParts: ['huh', 'ah', 'tuh'], emoji: '🎩' },
+      { word: 'mat', parts: ['m', 'a', 't'], speakParts: ['mmm', 'ah', 'tuh'], emoji: '🧶' },
+      { word: 'bug', parts: ['b', 'u', 'g'], speakParts: ['buh', 'uh', 'guh'], emoji: '🐞' },
+      { word: 'sun', parts: ['s', 'u', 'n'], speakParts: ['sss', 'uh', 'nnn'], emoji: '☀️' },
+      { word: 'pig', parts: ['p', 'i', 'g'], speakParts: ['puh', 'ih', 'guh'], emoji: '🐷' },
+      { word: 'bed', parts: ['b', 'e', 'd'], speakParts: ['buh', 'eh', 'duh'], emoji: '🛏️' },
+      { word: 'cup', parts: ['c', 'u', 'p'], speakParts: ['kuh', 'uh', 'puh'], emoji: '🥤' },
+      { word: 'fox', parts: ['f', 'o', 'x'], speakParts: ['fff', 'aw', 'ks'], emoji: '🦊' },
+      { word: 'bus', parts: ['b', 'u', 's'], speakParts: ['buh', 'uh', 'sss'], emoji: '🚌' },
+      { word: 'hen', parts: ['h', 'e', 'n'], speakParts: ['huh', 'eh', 'nnn'], emoji: '🐔' },
+      { word: 'jam', parts: ['j', 'a', 'm'], speakParts: ['juh', 'ah', 'mmm'], emoji: '🍓' },
+      { word: 'van', parts: ['v', 'a', 'n'], speakParts: ['vvv', 'ah', 'nnn'], emoji: '🚐' },
+      { word: 'web', parts: ['w', 'e', 'b'], speakParts: ['wuh', 'eh', 'buh'], emoji: '🕸️' },
+      { word: 'box', parts: ['b', 'o', 'x'], speakParts: ['buh', 'aw', 'ks'], emoji: '📦' },
+      { word: 'net', parts: ['n', 'e', 't'], speakParts: ['nnn', 'eh', 'tuh'], emoji: '🥅' }
+    ];
+
+    const EN_SIGHT_WORDS = [
+      { word: 'the', tip: 'Say "thuh" — helper word!' },
+      { word: 'is', tip: 'Sounds like "iz".' },
+      { word: 'a', tip: 'Say softly like "uh".' },
+      { word: 'I', tip: 'Always uppercase!' },
+      { word: 'see', tip: 'Long /ee/ sound.' },
+      { word: 'and', tip: 'Connects two things.' }
+    ];
+
+    const EN_SENTENCES = [
+      { text: 'The cat sat on a mat.', words: ['The', 'cat', 'sat', 'on', 'a', 'mat.'], emoji: '🐱' },
+      { text: 'I see a big dog.', words: ['I', 'see', 'a', 'big', 'dog.'], emoji: '🐶' },
+      { text: 'A red bug is in the cup.', words: ['A', 'red', 'bug', 'is', 'in', 'the', 'cup.'], emoji: '🐞' },
+      { text: 'The sun is hot.', words: ['The', 'sun', 'is', 'hot.'], emoji: '☀️' }
+    ];
+
+    const EN_STORIES = [
+      {
+        title: 'Pat the Cat',
+        pages: [
+          { words: ['Pat', 'is', 'a', 'fat', 'cat.'], emoji: '🐱' },
+          { words: ['Pat', 'sat', 'on', 'a', 'red', 'mat.'], emoji: '🧶' },
+          { words: ['Pat', 'has', 'a', 'big', 'hat.'], emoji: '🎩' },
+          { words: ['Good', 'job,', 'Pat', 'the', 'cat!'], emoji: '🌟' }
+        ]
+      },
+      {
+        title: 'Sam and the Dog',
+        pages: [
+          { words: ['I', 'see', 'a', 'dog', 'in', 'the', 'sun.'], emoji: '🐶' },
+          { words: ['The', 'dog', 'sees', 'a', 'red', 'bug.'], emoji: '🐞' },
+          { words: ['The', 'bug', 'sat', 'on', 'a', 'pan.'], emoji: '🍳' },
+          { words: ['Sam', 'and', 'the', 'dog', 'are', 'happy!'], emoji: '☀️' }
+        ]
+      }
+    ];
+
+    // Confusable letter pairs for "Cabaran" smart distractors
+    const SMART_DISTRACTORS = {
+      b: ['d', 'p', 'g'], d: ['b', 'p', 't'], p: ['b', 'd', 'q'],
+      m: ['n', 'w', 'u'], n: ['m', 'u', 'h'], u: ['n', 'v', 'a'],
+      s: ['z', 'c', 'x'], c: ['k', 's', 'g'], k: ['c', 'g', 't'],
+      f: ['v', 't', 'p'], v: ['f', 'w', 'u'], i: ['l', 'j', 'e']
+    };
+
+    /* =========================================================================
+       3. STATE MANAGEMENT & LOCALSTORAGE
+       ========================================================================= */
+    const STORAGE_KEY = 'little_genius_v2_state';
+
+    function defaultState() {
+      return {
+        activeProfileId: 'p1',
+        parentPin: '1234',
+        voiceConsent: false,
+        superSlow: false,
+        lockedVoiceNameBM: '',
+        lockedVoiceNameEN: '',
+        eyeTimerMinutes: 0, // 0 = off, 5 or 10
+        profiles: [
+          {
+            id: 'p1', name: 'Aiman', age: 5, avatar: '🦁', stars: 15, streak: 3,
+            dailyMinutes: { Mon: 6, Tue: 8, Wed: 5, Thu: 9, Fri: 7, Sat: 4, Sun: 2 },
+            bmMastered: ['a', 'i', 'u', 'b', 'n', 'm', 'k', 's'],
+            bmStruggled: ['k'],
+            enMastered: ['s', 'a', 't', 'p', 'i', 'n'],
+            enStruggled: ['p'],
+            unlockedStickers: ['kancil']
+          }
+        ]
+      };
+    }
+
+    let appState = (() => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return defaultState();
+    })();
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+    }
+
+    function getActiveProfile() {
+      return appState.profiles.find(p => p.id === appState.activeProfileId) || appState.profiles[0];
+    }
+
+    /* =========================================================================
+       4. SINGLE FEMALE VOICE AUDIO ENGINE (SLOWER & CLEARER)
+       ========================================================================= */
+    const FEMALE_HINTS = ['siti', 'yasmin', 'samantha', 'karen', 'tessa', 'victoria', 'fiona', 'zira', 'hazel', 'susan', 'female', 'woman', 'google bahasa melayu', 'google uk english female', 'google us english', 'moira', 'serena'];
+    const MALE_HINTS = ['male', 'david', 'daniel', 'alex', 'fred', 'george', 'mark', 'osman', 'rishi', 'aaron'];
+
+    const AudioEngine = {
+      ctx: null,
+      voices: [],
+      mediaRecorder: null,
+      recordedChunks: [],
+      recordedUrl: null,
+      isRecording: false,
+
+      initVoices() {
+        if (!('speechSynthesis' in window)) return;
+        const load = () => {
+          this.voices = window.speechSynthesis.getVoices() || [];
+          if (!appState.lockedVoiceNameBM) {
+            const bestBM = this.pickBestFemaleVoice('ms');
+            if (bestBM) appState.lockedVoiceNameBM = bestBM.name;
+          }
+          if (!appState.lockedVoiceNameEN) {
+            const bestEN = this.pickBestFemaleVoice('en');
+            if (bestEN) appState.lockedVoiceNameEN = bestEN.name;
+          }
+        };
+        load();
+        window.speechSynthesis.onvoiceschanged = load;
+      },
+
+      pickBestFemaleVoice(lang) {
+        if (!this.voices.length) return null;
+        const prefix = lang === 'en' ? 'en' : 'ms';
+        const candidates = this.voices.filter(v => v.lang.toLowerCase().startsWith(prefix) || (lang === 'ms' && v.lang.toLowerCase().startsWith('id')));
+        const pool = candidates.length ? candidates : this.voices;
+
+        // 1. Prefer explicit female name
+        const female = pool.find(v => {
+          const n = v.name.toLowerCase();
+          return FEMALE_HINTS.some(h => n.includes(h)) && !MALE_HINTS.some(m => n.includes(m));
+        });
+        if (female) return female;
+
+        // 2. Avoid explicit male name
+        const nonMale = pool.find(v => !MALE_HINTS.some(m => v.name.toLowerCase().includes(m)));
+        return nonMale || pool[0];
+      },
+
+      getLockedVoice(lang) {
+        const lockedName = lang === 'en' ? appState.lockedVoiceNameEN : appState.lockedVoiceNameBM;
+        if (lockedName) {
+          const found = this.voices.find(v => v.name === lockedName);
+          if (found) return found;
+        }
+        return this.pickBestFemaleVoice(lang);
+      },
+
+      initCtx() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+
+      playTone(freq = 523, dur = 0.14, type = 'sine', vol = 0.14) {
+        try {
+          this.initCtx();
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          g.gain.setValueAtTime(vol, this.ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + dur);
+        } catch (e) {}
+      },
+
+      playSuccess() {
+        this.playTone(523.25, 0.12, 'triangle', 0.16);
+        setTimeout(() => this.playTone(659.25, 0.12, 'triangle', 0.16), 110);
+        setTimeout(() => this.playTone(783.99, 0.24, 'triangle', 0.18), 220);
+      },
+
+      playGentleTryAgain() {
+        this.playTone(340, 0.16, 'sine', 0.12);
+        setTimeout(() => this.playTone(300, 0.2, 'sine', 0.12), 150);
+      },
+
+      playPop() { this.playTone(600, 0.07, 'sine', 0.09); },
+
+      speak(text, lang = 'ms', onEnd = null) {
+        if (!('speechSynthesis' in window)) {
+          if (onEnd) setTimeout(onEnd, 500);
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          const v = this.getLockedVoice(lang);
+          if (v) u.voice = v;
+          u.lang = v ? v.lang : (lang === 'en' ? 'en-GB' : 'ms-MY');
+          u.rate = appState.superSlow ? 0.55 : 0.72; // Clear, slow default!
+          u.pitch = 1.15; // Gentle female pitch
+          u.onend = () => { if (onEnd) onEnd(); };
+          u.onerror = () => { if (onEnd) onEnd(); };
+          window.speechSynthesis.speak(u);
+        } catch (e) {
+          if (onEnd) onEnd();
+        }
+      },
+
+      speakBlendSequence(parts, finalWord, lang = 'ms', onStep = null, onDone = null) {
+        let i = 0;
+        const next = () => {
+          if (i < parts.length) {
+            if (onStep) onStep(i);
+            this.speak(parts[i], lang, () => { i++; setTimeout(next, 320); });
+          } else {
+            if (onStep) onStep(-1);
+            setTimeout(() => this.speak(finalWord, lang, () => { if (onDone) onDone(); }), 250);
+          }
+        };
+        next();
+      },
+
+      async toggleRecording(onState) {
+        if (!appState.voiceConsent) {
+          showVoiceConsentModal(() => this.toggleRecording(onState));
+          return;
+        }
+        if (this.isRecording && this.mediaRecorder) {
+          this.mediaRecorder.stop();
+          this.isRecording = false;
+          onState(false);
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          this.recordedChunks = [];
+          this.mediaRecorder = new MediaRecorder(stream);
+          this.mediaRecorder.ondataavailable = e => { if (e.data.size > 0) this.recordedChunks.push(e.data); };
+          this.mediaRecorder.onstop = () => {
+            this.recordedUrl = URL.createObjectURL(new Blob(this.recordedChunks, { type: 'audio/webm' }));
+            stream.getTracks().forEach(t => t.stop());
+            onState(false);
+          };
+          this.mediaRecorder.start();
+          this.isRecording = true;
+          onState(true);
+        } catch (e) {
+          showToast('Mikrofon tidak tersedia. Guna butang "Sudah Sebut ✓".', 'info');
+          onState(false);
+        }
+      },
+
+      playRecording() {
+        if (!this.recordedUrl) return showToast('Rakam suara adik dahulu ya! 🎤', 'info');
+        new Audio(this.recordedUrl).play().catch(() => {});
+      },
+
+      listenSpeech(expected, lang = 'ms', onRes) {
+        if (!appState.voiceConsent) {
+          showVoiceConsentModal(() => this.listenSpeech(expected, lang, onRes));
+          return;
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return showToast('Gunakan butang "Sudah Sebut ✓" bersama ibu bapa!', 'info');
+        try {
+          const rec = new SR();
+          rec.lang = lang === 'en' ? 'en-US' : 'ms-MY';
+          showToast(lang === 'en' ? 'Listening... Say it clearly! 🎤' : 'Bubu sedang dengar... Sebut sekarang! 🎤', 'info');
+          rec.onresult = e => {
+            const spoken = e.results[0][0].transcript.toLowerCase();
+            if (spoken.length > 0) { this.playSuccess(); onRes(true); }
+            else { this.playGentleTryAgain(); onRes(false); }
+          };
+          rec.onerror = () => showToast('Cuba sekali lagi atau tekan ✓!', 'info');
+          rec.start();
+        } catch (e) {}
+      }
+    };
+
+    /* =========================================================================
+       5. EYE-BREAK TIMER (BONUS FEATURE #6)
+       ========================================================================= */
+    let eyeBreakInterval = null;
+    let eyeSecondsLeft = 0;
+
+    function startEyeTimer(mins) {
+      clearInterval(eyeBreakInterval);
+      appState.eyeTimerMinutes = mins;
+      saveState();
+      if (mins <= 0) {
+        eyeSecondsLeft = 0;
+        showToast('Pemasa rehat mata dimatikan.', 'info');
+        render();
+        return;
+      }
+      eyeSecondsLeft = mins * 60;
+      showToast(`Pemasa Rehat Mata: ${mins} minit bermula! 👀`, 'success');
+      eyeBreakInterval = setInterval(() => {
+        eyeSecondsLeft--;
+        if (eyeSecondsLeft <= 0) {
+          clearInterval(eyeBreakInterval);
+          showEyeBreakModal();
+        }
+      }, 1000);
+      render();
+    }
+
+    function showEyeBreakModal() {
+      AudioEngine.speak('Masa untuk rehat mata sekejap! Jom minum air dan tengok pokok hijau!', 'ms');
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-[2rem] max-w-sm w-full p-6 shadow-2xl animate-pop text-center">
+            <div class="w-28 h-28 mx-auto animate-float">${BUBU_SVG('clapping')}</div>
+            <h3 class="font-display text-2xl font-bold text-emerald-600 mt-2">Masa Rehat Mata! 👀🌿</h3>
+            <p class="text-slate-600 font-semibold text-sm mt-2">Hebat adik belajar hari ini! Jom rehatkan mata, minum air, dan regangkan badan sekejap.</p>
+            <button onclick="closeModal(); appState.eyeTimerMinutes=0; saveState(); render();" class="mt-5 w-full py-3.5 rounded-2xl bg-emerald-500 text-white font-display font-bold text-lg shadow-md btn-bouncy">Baik, Bubu! ✓</button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       6. UI HELPERS (TOAST, CONFETTI, MODALS, PROFILE EDITOR)
+       ========================================================================= */
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast-root');
+      const cls = type === 'warm' ? 'bg-orange-500' : type === 'info' ? 'bg-sky-500' : 'bg-emerald-500';
+      el.innerHTML = `<div class="${cls} text-white px-6 py-3 rounded-full shadow-xl font-bold text-sm sm:text-base whitespace-nowrap">${msg}</div>`;
+      el.classList.remove('opacity-0', 'translate-y-4');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0', 'translate-y-4'), 2600);
+    }
+
+    function launchConfetti() {
+      const colors = ['#FF8A3D', '#38BDF8', '#22C55E', '#FACC15', '#EC4899', '#A855F7'];
+      for (let i = 0; i < 24; i++) {
+        const d = document.createElement('div');
+        d.className = 'confetti-piece rounded-sm';
+        d.style.left = Math.random() * 100 + 'vw';
+        d.style.backgroundColor = colors[i % colors.length];
+        d.style.animationDuration = (1.5 + Math.random()) + 's';
+        document.body.appendChild(d);
+        setTimeout(() => d.remove(), 2600);
+      }
+    }
+
+    function awardStars(count = 1, msg = null) {
+      const p = getActiveProfile();
+      p.stars += count;
+      saveState();
+      AudioEngine.playSuccess();
+      launchConfetti();
+      showToast(msg || `Hebat! +${count} ⭐`, 'success');
+    }
+
+    function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+
+    function showVoiceConsentModal(onApprove) {
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-pop">
+            <div class="text-4xl text-center mb-2">🛡️🎤</div>
+            <h3 class="font-display text-2xl font-bold text-center text-slate-800">Kebenaran Mikrofon</h3>
+            <p class="text-slate-600 text-sm mt-3">Rakaman suara disimpan <strong>secara tempatan sahaja</strong> dalam peranti ini untuk latihan sebutan anak.</p>
+            <div class="flex gap-3 mt-6">
+              <button onclick="closeModal()" class="flex-1 py-3 rounded-2xl bg-slate-100 font-bold text-slate-600 btn-bouncy">Batal</button>
+              <button id="ok-voice" class="flex-1 py-3 rounded-2xl bg-emerald-500 text-white font-bold shadow btn-bouncy">Benarkan ✓</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('ok-voice').onclick = () => {
+        appState.voiceConsent = true; saveState(); closeModal(); if (onApprove) onApprove();
+      };
+    }
+
+    // Editable Child Profile Modal (Requirement #3)
+    const AVATARS = ['🦁', '🐰', '🐼', '🐯', '🦊', '🐱', '🦄', '🦖', '🦋', '🐨'];
+    function openProfileModal(profileId = null) {
+      const isEdit = !!profileId;
+      const prof = isEdit ? appState.profiles.find(p => p.id === profileId) : { name: '', age: 5, avatar: '🦁' };
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-pop">
+            <h3 class="font-display text-2xl font-bold text-slate-800 mb-4">${isEdit ? '✏️ Edit Profil Anak' : '➕ Tambah Profil Anak'}</h3>
+            <label class="block text-xs font-extrabold text-slate-500 uppercase mb-1">Nama Anak</label>
+            <input id="prof-name" type="text" value="${prof.name}" placeholder="Contoh: Aiman" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-orange-400 outline-none font-bold text-lg mb-3" />
+            <label class="block text-xs font-extrabold text-slate-500 uppercase mb-1">Umur (Tahun)</label>
+            <input id="prof-age" type="number" min="3" max="8" value="${prof.age || 5}" class="w-full px-4 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-orange-400 outline-none font-bold mb-3" />
+            <label class="block text-xs font-extrabold text-slate-500 uppercase mb-2">Pilih Avatar</label>
+            <div class="flex flex-wrap gap-2 mb-5" id="avatar-picker">
+              ${AVATARS.map(av => `
+                <button type="button" onclick="selectAvatar('${av}')" data-av="${av}" class="av-btn w-11 h-11 rounded-2xl text-2xl flex items-center justify-center border-2 ${av === prof.avatar ? 'border-orange-500 bg-orange-50 scale-110' : 'border-slate-200'}">${av}</button>
+              `).join('')}
+            </div>
+            <input type="hidden" id="prof-avatar" value="${prof.avatar}" />
+            <div class="flex gap-2">
+              ${isEdit && appState.profiles.length > 1 ? `<button onclick="deleteProfile('${prof.id}')" class="px-4 py-3 rounded-2xl bg-rose-100 text-rose-600 font-bold btn-bouncy">🗑️</button>` : ''}
+              <button onclick="closeModal()" class="flex-1 py-3 rounded-2xl bg-slate-100 font-bold text-slate-600 btn-bouncy">Batal</button>
+              <button onclick="saveProfile('${profileId || ''}')" class="flex-1 py-3 rounded-2xl bg-orange-500 text-white font-bold shadow btn-bouncy">Simpan ✓</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectAvatar(av) {
+      document.getElementById('prof-avatar').value = av;
+      document.querySelectorAll('.av-btn').forEach(b => {
+        const active = b.getAttribute('data-av') === av;
+        b.classList.toggle('border-orange-500', active);
+        b.classList.toggle('bg-orange-50', active);
+        b.classList.toggle('scale-110', active);
+      });
+    }
+
+    function saveProfile(id) {
+      const name = (document.getElementById('prof-name').value || '').trim();
+      const age = parseInt(document.getElementById('prof-age').value) || 5;
+      const avatar = document.getElementById('prof-avatar').value || '🦁';
+      if (!name) return showToast('Sila masukkan nama anak ya!', 'warm');
+      if (id) {
+        const p = appState.profiles.find(x => x.id === id);
+        if (p) { p.name = name; p.age = age; p.avatar = avatar; }
+      } else {
+        const newId = 'p' + Date.now();
+        appState.profiles.push({
+          id: newId, name, age, avatar, stars: 0, streak: 1,
+          dailyMinutes: { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 },
+          bmMastered: ['a', 'i', 'u'], bmStruggled: [], enMastered: ['s', 'a', 't'], enStruggled: [], unlockedStickers: []
+        });
+        appState.activeProfileId = newId;
+      }
+      saveState();
+      closeModal();
+      showToast('Profil berjaya disimpan! ✓', 'success');
+      render();
+    }
+
+    function deleteProfile(id) {
+      appState.profiles = appState.profiles.filter(p => p.id !== id);
+      appState.activeProfileId = appState.profiles[0].id;
+      saveState();
+      closeModal();
+      render();
+    }
+
+    function showPinModal() {
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-pop text-center">
+            <div class="text-4xl mb-2">🔒</div>
+            <h3 class="font-display text-2xl font-bold text-slate-800">Ruang Ibu Bapa</h3>
+            <p class="text-slate-500 text-sm mt-1">PIN 4-digit (Default: <strong class="text-orange-500">1234</strong>)</p>
+            <input id="pin-in" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="mt-4 w-full text-center text-3xl tracking-[0.6em] py-3 rounded-2xl border-2 border-slate-200 focus:border-orange-400 outline-none font-bold" />
+            <p id="pin-err" class="text-rose-500 text-xs mt-2 hidden">PIN salah. Cuba lagi.</p>
+            <div class="flex gap-3 mt-5">
+              <button onclick="closeModal()" class="flex-1 py-3 rounded-2xl bg-slate-100 font-bold text-slate-600">Tutup</button>
+              <button onclick="if(document.getElementById('pin-in').value===appState.parentPin){closeModal();navigate('parent')}else{document.getElementById('pin-err').classList.remove('hidden')}" class="flex-1 py-3 rounded-2xl bg-orange-500 text-white font-bold shadow">Masuk</button>
+            </div>
+          </div>
+        </div>
+      `;
+      setTimeout(() => document.getElementById('pin-in')?.focus(), 100);
+    }
+
+    /* =========================================================================
+       7. ROUTER & SHARED AUDIO BAR
+       ========================================================================= */
+    let currentRoute = 'home';
+    let routeParams = {};
+
+    function navigate(route, params = {}) {
+      AudioEngine.playPop();
+      currentRoute = route;
+      routeParams = params;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    function renderTopBar(title, back = 'home', badge = '') {
+      return `
+        <div class="flex items-center justify-between gap-2 mb-5 no-print">
+          <button onclick="navigate('${back}')" class="btn-bouncy bg-white border-2 border-orange-200 text-orange-600 px-4 py-2 rounded-2xl font-extrabold shadow-sm">← <span class="hidden sm:inline">Kembali</span></button>
+          <h1 class="font-display text-lg sm:text-2xl font-bold text-slate-800 text-center truncate">${title}</h1>
+          <div>${badge ? `<span class="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-extrabold">${badge}</span>` : `<span class="bg-amber-100 text-amber-800 px-3 py-1 rounded-full font-extrabold text-sm">⭐ ${getActiveProfile().stars}</span>`}</div>
+        </div>
+      `;
+    }
+
+    function renderAudioControls(speakText, lang = 'ms', expected = null, onMastered = null) {
+      const uid = 'a' + Math.random().toString(36).slice(2, 8);
+      window[uid + '_s'] = () => AudioEngine.speak(speakText, lang);
+      window[uid + '_slow'] = () => { appState.superSlow = !appState.superSlow; saveState(); render(); AudioEngine.speak(speakText, lang); };
+      window[uid + '_rec'] = () => AudioEngine.toggleRecording(rec => {
+        const b = document.getElementById(uid + '_rb');
+        if (b) { b.innerHTML = rec ? '⏹️ Berhenti' : '🎤 Rakam'; b.classList.toggle('bg-rose-500', rec); b.classList.toggle('text-white', rec); }
+      });
+      window[uid + '_pr'] = () => AudioEngine.playRecording();
+      window[uid + '_chk'] = () => AudioEngine.listenSpeech(expected, lang, ok => {
+        if (ok) { awardStars(1); if (onMastered) onMastered(); }
+        else showToast('Cuba sekali lagi! Adik boleh!', 'warm');
+      });
+      window[uid + '_ok'] = () => { awardStars(1, 'Bagus sangat! ⭐'); if (onMastered) onMastered(); };
+
+      return `
+        <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+          <button onclick="${uid}_s()" class="btn-bouncy px-5 py-3 rounded-2xl bg-orange-500 text-white font-bold shadow-md">🔊 ${lang === 'en' ? 'Listen' : 'Dengar'}</button>
+          <button onclick="${uid}_slow()" class="btn-bouncy px-4 py-3 rounded-2xl ${appState.superSlow ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-800'} font-bold text-sm">🐢 ${appState.superSlow ? 'Sangat Perlahan ON' : 'Sangat Perlahan'}</button>
+          <button id="${uid}_rb" onclick="${uid}_rec()" class="btn-bouncy px-4 py-3 rounded-2xl bg-sky-100 text-sky-800 font-bold text-sm">🎤 Rakam</button>
+          <button onclick="${uid}_pr()" class="btn-bouncy px-4 py-3 rounded-2xl bg-purple-100 text-purple-800 font-bold text-sm">▶️ Suara Saya</button>
+          ${expected ? `
+            <button onclick="${uid}_chk()" class="btn-bouncy px-4 py-3 rounded-2xl bg-emerald-500 text-white font-bold text-sm shadow-sm">🗣️ Sebut</button>
+            <button onclick="${uid}_ok()" class="btn-bouncy px-4 py-3 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-sm">✓ Sudah Sebut</button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       8. HOME SCREEN (STORYBOOK UI + EDITABLE PROFILES + BONUS TOOLS)
+       ========================================================================= */
+    function renderHome() {
+      const p = getActiveProfile();
+      return `
+        <!-- Header: Editable Profiles + Eye Timer + Parent PIN -->
+        <header class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${appState.profiles.map(prof => `
+              <div class="flex items-center rounded-full shadow-sm border ${prof.id === p.id ? 'bg-orange-500 text-white border-orange-600' : 'bg-white text-slate-700 border-orange-100'} pr-1">
+                <button onclick="appState.activeProfileId='${prof.id}';saveState();render()" class="px-3 py-1.5 font-bold text-sm flex items-center gap-1.5">
+                  <span>${prof.avatar}</span><span>${prof.name}</span>
+                </button>
+                <button onclick="openProfileModal('${prof.id}')" title="Edit Nama & Avatar" class="w-7 h-7 rounded-full flex items-center justify-center text-xs ${prof.id === p.id ? 'bg-white/25 hover:bg-white/40' : 'bg-slate-100 hover:bg-orange-100'}">✏️</button>
+              </div>
+            `).join('')}
+            <button onclick="openProfileModal()" class="btn-bouncy w-9 h-9 rounded-full bg-white border-2 border-dashed border-orange-300 text-orange-500 font-black text-lg flex items-center justify-center" title="Tambah Anak">+</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="startEyeTimer(appState.eyeTimerMinutes===0?5:appState.eyeTimerMinutes===5?10:0)" class="btn-bouncy bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-1.5 rounded-full text-xs font-extrabold">
+              👀 ${appState.eyeTimerMinutes ? appState.eyeTimerMinutes + 'm ON' : 'Rehat Mata'}
+            </button>
+            <div class="bg-amber-100 text-amber-800 px-3 py-1.5 rounded-full font-extrabold text-sm">⭐ ${p.stars}</div>
+            <button onclick="showPinModal()" class="btn-bouncy bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm">🔒 Ibu Bapa</button>
+          </div>
+        </header>
+
+        <!-- Hero Storybook Banner -->
+        <section class="bevel-card bg-gradient-to-br from-orange-400 via-amber-400 to-yellow-300 border-amber-500 rounded-[2rem] p-5 sm:p-6 text-white flex flex-col sm:flex-row items-center gap-4 mb-5">
+          <div class="w-24 h-24 sm:w-32 sm:h-32 shrink-0 animate-float cursor-pointer" onclick="AudioEngine.speak('Hai ' + getActiveProfile().name + '! Dengar bunyi, gabung bunyi, mula membaca!', 'ms')">
+            ${BUBU_SVG('happy')}
+          </div>
+          <div class="text-center sm:text-left flex-1">
+            <span class="bg-white/25 px-3 py-0.5 rounded-full text-xs font-extrabold uppercase">LITTLE GENIUS v2 • KP2026</span>
+            <h1 class="font-display text-3xl sm:text-4xl font-bold mt-1">Hai, ${p.name}! 👋</h1>
+            <p class="font-bold text-white/95 text-sm sm:text-base">Dengar Bunyi, Gabung Bunyi, Mula Membaca!</p>
+          </div>
+          <button onclick="navigate('daily')" class="btn-bouncy bg-white text-orange-600 px-5 py-3 rounded-2xl font-display font-bold text-lg shadow-md shrink-0">
+            🌟 Sesi Harian
+          </button>
+        </section>
+
+        <!-- Main Learning Modules -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
+          <button onclick="navigate('bm-map')" class="btn-bouncy bevel-card text-left bg-gradient-to-br from-orange-400 to-rose-500 border-rose-600 text-white rounded-3xl p-5 flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-white/25 flex items-center justify-center text-3xl shrink-0">🇲🇾</div>
+            <div>
+              <div class="text-xs font-extrabold opacity-85">8 Peringkat Lengkap</div>
+              <h2 class="font-display text-2xl font-bold">Bahasa Melayu</h2>
+            </div>
+          </button>
+          <button onclick="navigate('en-map')" class="btn-bouncy bevel-card text-left bg-gradient-to-br from-sky-400 to-indigo-500 border-indigo-600 text-white rounded-3xl p-5 flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-white/25 flex items-center justify-center text-3xl shrink-0">🔤</div>
+            <div>
+              <div class="text-xs font-extrabold opacity-85">7 Phonics Groups</div>
+              <h2 class="font-display text-2xl font-bold">English Phonics</h2>
+            </div>
+          </button>
+          <button onclick="navigate('games')" class="btn-bouncy bevel-card text-left bg-gradient-to-br from-purple-400 to-fuchsia-500 border-fuchsia-600 text-white rounded-3xl p-5 flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-white/25 flex items-center justify-center text-3xl shrink-0">🎮</div>
+            <div>
+              <div class="text-xs font-extrabold opacity-85">8 Game • 3 Tahap</div>
+              <h2 class="font-display text-2xl font-bold">Permainan</h2>
+            </div>
+          </button>
+        </div>
+
+        <!-- 5 Bonus Creative & Reward Tools -->
+        <h3 class="font-display text-lg font-bold text-slate-700 mb-2.5 px-1">✨ Zon Kreatif & Ganjaran</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <button onclick="navigate('trace')" class="btn-bouncy bevel-card bg-white border-emerald-200 rounded-3xl p-4 text-center">
+            <div class="text-3xl mb-1">✍️</div>
+            <div class="font-display font-bold text-slate-800 text-sm">Papan Surih</div>
+          </button>
+          <button onclick="navigate('sandbox')" class="btn-bouncy bevel-card bg-white border-sky-200 rounded-3xl p-4 text-center">
+            <div class="text-3xl mb-1">🧪</div>
+            <div class="font-display font-bold text-slate-800 text-sm">Kotak Gabung</div>
+          </button>
+          <button onclick="navigate('flashcards')" class="btn-bouncy bevel-card bg-white border-amber-200 rounded-3xl p-4 text-center">
+            <div class="text-3xl mb-1">🃏</div>
+            <div class="font-display font-bold text-slate-800 text-sm">Kad Imbas</div>
+          </button>
+          <button onclick="navigate('stickers')" class="btn-bouncy bevel-card bg-white border-pink-200 rounded-3xl p-4 text-center">
+            <div class="text-3xl mb-1">🦌</div>
+            <div class="font-display font-bold text-slate-800 text-sm">Pelekat Haiwan</div>
+          </button>
+          <button onclick="navigate('certificate')" class="btn-bouncy bevel-card bg-white border-purple-200 rounded-3xl p-4 text-center col-span-2 sm:col-span-1">
+            <div class="text-3xl mb-1">🏅</div>
+            <div class="font-display font-bold text-slate-800 text-sm">Sijil Mini</div>
+          </button>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       9. DAILY SESSION (SESI HARIAN)
+       ========================================================================= */
+    let dailyStep = 0;
+    function renderDaily() {
+      const p = getActiveProfile();
+      const rev = ALL_BM_PHONEMES.find(x => p.bmStruggled.includes(x.id)) || ALL_BM_PHONEMES[0];
+      const nextPh = ALL_BM_PHONEMES.find(x => !p.bmMastered.includes(x.id)) || ALL_BM_PHONEMES[8];
+      const steps = ['1. Ulangkaji', '2. Bunyi Baru', '3. Gabung', '4. Baca', '5. Ganjaran'];
+
+      let body = '';
+      if (dailyStep === 0 || dailyStep === 1) {
+        const ph = dailyStep === 0 ? rev : nextPh;
+        body = `
+          <div class="text-center">
+            <span class="px-3 py-1 rounded-full bg-orange-100 text-orange-700 font-bold text-sm">${dailyStep === 0 ? 'Ulangkaji Bunyi' : 'Bunyi Baru Hari Ini'}</span>
+            <div onclick="AudioEngine.speak('${ph.speak}','ms')" class="mx-auto mt-5 w-44 h-44 rounded-[2.5rem] bg-gradient-to-br from-orange-400 to-amber-500 text-white flex flex-col items-center justify-center shadow-xl cursor-pointer btn-bouncy">
+              <span class="font-display text-8xl font-bold leading-none">${ph.sym}</span>
+              <span class="text-base font-bold mt-1">${ph.cue}</span>
+            </div>
+            <div class="text-5xl mt-4">${ph.emoji}</div>
+            <p class="font-display text-2xl font-bold text-slate-800 mt-1">${ph.ex}</p>
+            ${renderAudioControls(ph.speak, 'ms', ph.ex, () => { if (!p.bmMastered.includes(ph.id)) { p.bmMastered.push(ph.id); saveState(); } })}
+          </div>
+        `;
+      } else if (dailyStep === 2) {
+        body = `
+          <div class="text-center">
+            <h2 class="font-display text-2xl font-bold mb-4">Gabungkan Bunyi: /b/ + /a/ = ba</h2>
+            <div class="flex items-center justify-center gap-3 my-6">
+              <div id="ds0" class="w-24 h-24 rounded-3xl bg-white border-4 border-emerald-400 flex items-center justify-center font-display text-6xl font-bold text-emerald-600">b</div>
+              <span class="text-3xl font-black text-slate-400">+</span>
+              <div id="ds1" class="w-24 h-24 rounded-3xl bg-white border-4 border-sky-400 flex items-center justify-center font-display text-6xl font-bold text-sky-600">a</div>
+              <span class="text-3xl font-black text-slate-400">=</span>
+              <div id="ds2" class="w-28 h-24 rounded-3xl bg-emerald-500 text-white flex items-center justify-center font-display text-6xl font-bold">ba</div>
+            </div>
+            <button onclick="AudioEngine.speakBlendSequence(['beh','aaa'],'ba','ms',s=>{['ds0','ds1','ds2'].forEach(i=>document.getElementById(i)?.classList.remove('tile-active'));if(s===0)document.getElementById('ds0')?.classList.add('tile-active');if(s===1)document.getElementById('ds1')?.classList.add('tile-active');if(s===-1)document.getElementById('ds2')?.classList.add('tile-active');})" class="btn-bouncy px-8 py-4 rounded-full bg-orange-500 text-white font-display text-xl font-bold shadow-lg">🔊 Gabung Bunyi</button>
+          </div>
+        `;
+      } else if (dailyStep === 3) {
+        const s = BM_SENTENCES[0];
+        body = `
+          <div class="text-center">
+            <div class="text-6xl mb-3">${s.emoji}</div>
+            <p class="font-display text-3xl sm:text-4xl font-bold text-slate-800">${s.text}</p>
+            ${renderAudioControls(s.text, 'ms', s.text)}
+          </div>
+        `;
+      } else {
+        body = `
+          <div class="text-center py-4">
+            <div class="w-32 h-32 mx-auto animate-float">${BUBU_SVG('clapping')}</div>
+            <h2 class="font-display text-3xl font-bold text-emerald-600 mt-2">Tahniah, ${p.name}! 🎉</h2>
+            <p class="font-bold text-slate-600 mt-1">Sesi harian selesai! Adik dapat +3 ⭐!</p>
+            <button onclick="dailyStep=0;navigate('home')" class="mt-5 btn-bouncy px-8 py-3.5 rounded-full bg-emerald-500 text-white font-display text-lg font-bold shadow">Laman Utama 🏠</button>
+          </div>
+        `;
+      }
+
+      return `
+        ${renderTopBar('Sesi Harian (5–10 Minit)', 'home')}
+        <div class="flex gap-1 mb-4 overflow-x-auto">
+          ${steps.map((s, i) => `<div class="flex-1 text-center py-2 px-2 rounded-xl text-xs font-bold whitespace-nowrap ${i === dailyStep ? 'bg-emerald-500 text-white' : i < dailyStep ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-slate-400'}">${s}</div>`).join('')}
+        </div>
+        <div class="bg-white rounded-[2rem] p-6 shadow-lg border border-orange-100">
+          ${body}
+          ${dailyStep < 4 ? `
+            <div class="flex justify-between mt-7 pt-4 border-t border-slate-100">
+              <button onclick="dailyStep=Math.max(0,dailyStep-1);render()" class="btn-bouncy px-5 py-2.5 rounded-2xl bg-slate-100 font-bold ${dailyStep === 0 ? 'invisible' : ''}">← Sebelum</button>
+              <button onclick="dailyStep++;if(dailyStep===4)awardStars(3,'Sesi Harian Tamat! +3 ⭐');render()" class="btn-bouncy px-7 py-2.5 rounded-2xl bg-emerald-500 text-white font-bold shadow">Seterusnya →</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       10. BAHASA MELAYU (8 STAGES) & ENGLISH (7 GROUPS)
+       ========================================================================= */
+    let activeItemIdx = 0;
+    let upperMode = false;
+    let storyIdx = 0;
+    let pageIdx = 0;
+
+    function renderBMMap() {
+      return `
+        ${renderTopBar('Bahasa Melayu (8 Peringkat)', 'home', 'KP2026')}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          ${BM_STAGES.map(st => `
+            <button onclick="activeItemIdx=0;navigate('bm-stage',{id:${st.id}})" class="btn-bouncy bevel-card text-left bg-gradient-to-br ${st.color} border-black/15 text-white rounded-3xl p-5 flex items-center gap-4">
+              <div class="w-14 h-14 rounded-2xl bg-white/25 flex items-center justify-center text-3xl shrink-0">${st.icon}</div>
+              <div>
+                <span class="text-xs font-extrabold bg-white/25 px-2 py-0.5 rounded-full">Peringkat ${st.id} • ${st.code}</span>
+                <h3 class="font-display text-xl font-bold mt-1">${st.title}</h3>
+                <p class="text-white/90 text-sm font-semibold">${st.desc}</p>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderBMStage() {
+      const id = routeParams.id || 1;
+      const st = BM_STAGES.find(s => s.id === id);
+      const p = getActiveProfile();
+      let body = '';
+
+      if (id <= 6) {
+        const ph = st.items[activeItemIdx % st.items.length];
+        body = `
+          <div class="text-center">
+            <div class="flex justify-center gap-2 mb-4 flex-wrap">
+              ${st.items.map((it, idx) => `
+                <button onclick="activeItemIdx=${idx};AudioEngine.speak('${it.speak}','ms');render()" class="btn-bouncy px-4 py-2 rounded-2xl font-display text-xl font-bold ${idx === activeItemIdx ? 'bg-orange-500 text-white shadow scale-110' : p.bmMastered.includes(it.id) ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}">
+                  ${upperMode ? it.upper : it.sym}
+                </button>
+              `).join('')}
+            </div>
+            <button onclick="upperMode=!upperMode;render()" class="mb-3 px-4 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-600">${upperMode ? 'Tukar ke Huruf Kecil (Utama)' : 'Lihat Huruf Besar'}</button>
+            <div onclick="AudioEngine.speak('${ph.speak}','ms')" class="mx-auto w-44 h-44 rounded-[2.5rem] bg-gradient-to-br ${st.color} text-white flex flex-col items-center justify-center shadow-xl cursor-pointer btn-bouncy">
+              <span class="font-display text-8xl font-bold leading-none">${upperMode ? ph.upper : ph.sym}</span>
+              <span class="text-base font-bold mt-1">Bunyi: ${ph.cue}</span>
+            </div>
+            <div class="mt-4 flex items-center justify-center gap-3">
+              <span class="text-5xl">${ph.emoji}</span>
+              <span class="font-display text-3xl font-bold text-slate-800">${ph.ex}</span>
+            </div>
+            ${renderAudioControls(ph.speak, 'ms', ph.ex, () => { if (!p.bmMastered.includes(ph.id)) { p.bmMastered.push(ph.id); saveState(); } })}
+          </div>
+        `;
+      } else if (id === 7) {
+        body = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            ${BM_WORDS.map(w => `
+              <button onclick="AudioEngine.speakBlendSequence(['${w.parts.join("','")}'],'${w.word}','ms')" class="btn-bouncy p-4 rounded-3xl bg-white border-2 border-indigo-100 shadow-sm flex flex-col items-center">
+                <span class="text-4xl mb-1">${w.emoji}</span>
+                <span class="font-display text-2xl font-bold text-slate-800">${w.word}</span>
+                <span class="text-xs font-extrabold text-indigo-500">${w.parts.join(' • ')} (${w.type})</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        const story = BM_STORIES[storyIdx % BM_STORIES.length];
+        const page = story.pages[pageIdx % story.pages.length];
+        body = `
+          <div class="text-center">
+            <div class="flex justify-center gap-2 mb-4 flex-wrap">
+              ${BM_STORIES.map((s, i) => `<button onclick="storyIdx=${i};pageIdx=0;render()" class="btn-bouncy px-4 py-2 rounded-full font-bold text-sm ${i === storyIdx ? 'bg-orange-500 text-white' : 'bg-slate-100'}">📖 ${s.title}</button>`).join('')}
+            </div>
+            <div class="bg-amber-50 rounded-3xl p-6 border-2 border-amber-200">
+              <div class="text-7xl mb-4">${page.emoji}</div>
+              <div class="flex flex-wrap justify-center gap-2 text-2xl sm:text-3xl font-display font-bold text-slate-800">
+                ${page.words.map((w, i) => `<span id="sw_${i}" onclick="AudioEngine.speak('${w}','ms')" class="cursor-pointer px-1.5 rounded-lg hover:bg-yellow-200">${w}</span>`).join('')}
+              </div>
+              <button onclick="playHighlightedWords(${JSON.stringify(page.words).replace(/"/g, '&quot;')},'ms')" class="mt-5 btn-bouncy px-7 py-3 rounded-full bg-orange-500 text-white font-bold shadow">🔊 Bacakan Dengan Sorotan</button>
+            </div>
+            <div class="flex justify-between items-center mt-5">
+              <button onclick="pageIdx=Math.max(0,pageIdx-1);render()" class="btn-bouncy px-5 py-2.5 rounded-xl bg-slate-100 font-bold ${pageIdx === 0 ? 'invisible' : ''}">← Sebelum</button>
+              <span class="font-bold text-slate-500 text-sm">Muka ${pageIdx + 1}/${story.pages.length}</span>
+              ${pageIdx < story.pages.length - 1 ? `<button onclick="pageIdx++;render()" class="btn-bouncy px-5 py-2.5 rounded-xl bg-orange-500 text-white font-bold">Seterusnya →</button>` : `<button onclick="awardStars(2,'Tamat Cerita! +2 ⭐');pageIdx=0;render()" class="btn-bouncy px-5 py-2.5 rounded-xl bg-emerald-500 text-white font-bold">Tamat ✓</button>`}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        ${renderTopBar(`Peringkat ${id}: ${st.title}`, 'bm-map', st.code)}
+        <div class="bg-white rounded-[2rem] p-5 sm:p-8 shadow-lg border border-orange-100">${body}</div>
+      `;
+    }
+
+    function playHighlightedWords(words, lang) {
+      let i = 0;
+      const next = () => {
+        words.forEach((_, k) => document.getElementById('sw_' + k)?.classList.remove('word-highlight'));
+        if (i < words.length) {
+          document.getElementById('sw_' + i)?.classList.add('word-highlight');
+          AudioEngine.speak(words[i], lang, () => { i++; setTimeout(next, 200); });
+        }
+      };
+      next();
+    }
+
+    function renderENMap() {
+      return `
+        ${renderTopBar('English Systematic Phonics', 'home', '7 Groups')}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          ${EN_GROUPS.map(g => `
+            <button onclick="activeItemIdx=0;navigate('en-group',{id:${g.id}})" class="btn-bouncy bevel-card text-left bg-gradient-to-br ${g.color} border-black/15 text-white rounded-3xl p-5 flex items-center gap-4">
+              <div class="w-14 h-14 rounded-2xl bg-white/25 flex items-center justify-center text-3xl shrink-0">${g.icon}</div>
+              <div>
+                <h3 class="font-display text-xl font-bold">${g.title}</h3>
+                <p class="text-white/90 text-sm font-semibold">${g.desc}</p>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderENGroup() {
+      const id = routeParams.id || 1;
+      const grp = EN_GROUPS.find(g => g.id === id);
+      const p = getActiveProfile();
+      let body = '';
+
+      if (id <= 5) {
+        const ph = grp.items[activeItemIdx % grp.items.length];
+        body = `
+          <div class="text-center">
+            <div class="flex justify-center gap-2 mb-4 flex-wrap">
+              ${grp.items.map((it, idx) => `
+                <button onclick="activeItemIdx=${idx};AudioEngine.speak('${it.speak}','en');render()" class="btn-bouncy px-4 py-2 rounded-2xl font-display text-xl font-bold ${idx === activeItemIdx ? 'bg-sky-500 text-white shadow scale-110' : p.enMastered.includes(it.id) ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}">${it.sym}</button>
+              `).join('')}
+            </div>
+            <div onclick="AudioEngine.speak('${ph.speak}','en')" class="mx-auto w-44 h-44 rounded-[2.5rem] bg-gradient-to-br ${grp.color} text-white flex flex-col items-center justify-center shadow-xl cursor-pointer btn-bouncy">
+              <span class="font-display text-8xl font-bold leading-none">${ph.sym}</span>
+              <span class="text-base font-bold mt-1">Sound: ${ph.cue}</span>
+            </div>
+            <div class="mt-4 flex items-center justify-center gap-3">
+              <span class="text-5xl">${ph.emoji}</span>
+              <span class="font-display text-3xl font-bold text-slate-800">${ph.ex}</span>
+            </div>
+            ${renderAudioControls(ph.speak, 'en', ph.ex, () => { if (!p.enMastered.includes(ph.id)) { p.enMastered.push(ph.id); saveState(); } })}
+          </div>
+        `;
+      } else if (id === 6) {
+        body = `
+          <h3 class="font-display text-xl font-bold text-center mb-3">CVC Blending Words</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            ${EN_WORDS.map(w => `
+              <button onclick="AudioEngine.speakBlendSequence(['${w.speakParts.join("','")}'],'${w.word}','en')" class="btn-bouncy p-4 rounded-3xl bg-white border-2 border-amber-200 flex flex-col items-center">
+                <span class="text-4xl mb-1">${w.emoji}</span>
+                <span class="font-display text-2xl font-bold text-slate-800">${w.word}</span>
+                <span class="text-xs font-bold text-amber-600">${w.parts.join(' • ')}</span>
+              </button>
+            `).join('')}
+          </div>
+          <h3 class="font-display text-xl font-bold text-center mb-3">⭐ Sight Words</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            ${EN_SIGHT_WORDS.map(sw => `
+              <button onclick="AudioEngine.speak('${sw.word}','en')" class="btn-bouncy p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200 text-center">
+                <div class="font-display text-2xl font-bold text-sky-700">${sw.word}</div>
+                <div class="text-xs font-semibold text-slate-600 mt-0.5">${sw.tip}</div>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        const story = EN_STORIES[storyIdx % EN_STORIES.length];
+        const page = story.pages[pageIdx % story.pages.length];
+        body = `
+          <div class="text-center">
+            <div class="flex justify-center gap-2 mb-4">
+              ${EN_STORIES.map((s, i) => `<button onclick="storyIdx=${i};pageIdx=0;render()" class="btn-bouncy px-4 py-2 rounded-full font-bold text-sm ${i === storyIdx ? 'bg-sky-500 text-white' : 'bg-slate-100'}">📖 ${s.title}</button>`).join('')}
+            </div>
+            <div class="bg-sky-50 rounded-3xl p-6 border-2 border-sky-200">
+              <div class="text-7xl mb-4">${page.emoji}</div>
+              <div class="flex flex-wrap justify-center gap-2 text-2xl sm:text-3xl font-display font-bold text-slate-800">
+                ${page.words.map((w, i) => `<span id="sw_${i}" onclick="AudioEngine.speak('${w}','en')" class="cursor-pointer px-1.5 rounded-lg hover:bg-yellow-200">${w}</span>`).join('')}
+              </div>
+              <button onclick="playHighlightedWords(${JSON.stringify(page.words).replace(/"/g, '&quot;')},'en')" class="mt-5 btn-bouncy px-7 py-3 rounded-full bg-sky-500 text-white font-bold shadow">🔊 Read Aloud</button>
+            </div>
+            <div class="flex justify-between items-center mt-5">
+              <button onclick="pageIdx=Math.max(0,pageIdx-1);render()" class="btn-bouncy px-5 py-2.5 rounded-xl bg-slate-100 font-bold ${pageIdx === 0 ? 'invisible' : ''}">← Back</button>
+              <span class="font-bold text-slate-500 text-sm">Page ${pageIdx + 1}/${story.pages.length}</span>
+              ${pageIdx < story.pages.length - 1 ? `<button onclick="pageIdx++;render()" class="btn-bouncy px-5 py-2.5 rounded-xl bg-sky-500 text-white font-bold">Next →</button>` : `<button onclick="awardStars(2,'Story Complete! +2 ⭐');pageIdx=0;render()" class="btn-bouncy px-5 py-2.5 rounded-xl bg-emerald-500 text-white font-bold">Finish ✓</button>`}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        ${renderTopBar(grp.title, 'en-map')}
+        <div class="bg-white rounded-[2rem] p-5 sm:p-8 shadow-lg border border-sky-100">${body}</div>
+      `;
+    }
+
+    /* =========================================================================
+       11. CHALLENGING NON-REPETITIVE GAMES (8 GAMES, 3 DIFFICULTIES, ANTI-REPEAT)
+       ========================================================================= */
+    let gameLang = 'bm';
+    let gameDiff = 'sederhana'; // mudah, sederhana, cabaran
+    let activeGameId = null;
+    let gameRound = 1;
+    let gameQ = null;
+    let recentKeys = [];
+    let buildTyped = [];
+
+    const GAMES = [
+      { id: 1, bm: 'Dengar & Cari Bunyi', en: 'Listen & Find Sound', icon: '👂', color: 'from-orange-400 to-amber-500' },
+      { id: 2, bm: 'Padan Bunyi & Huruf', en: 'Match Sound to Letter', icon: '🔤', color: 'from-sky-400 to-blue-500' },
+      { id: 3, bm: 'Cari Bunyi Hilang', en: 'Find Missing Sound', icon: '🔍', color: 'from-emerald-400 to-green-500' },
+      { id: 4, bm: 'Gabung Bunyi', en: 'Blend the Sounds', icon: '🧩', color: 'from-violet-400 to-purple-500' },
+      { id: 5, bm: 'Bina Perkataan', en: 'Build the Word', icon: '🧱', color: 'from-pink-400 to-rose-500' },
+      { id: 6, bm: 'Dengar & Pilih Gambar', en: 'Listen & Choose Picture', icon: '🖼️', color: 'from-teal-400 to-cyan-500' },
+      { id: 7, bm: 'Baca & Padan', en: 'Read & Match', icon: '📖', color: 'from-indigo-400 to-blue-600' },
+      { id: 8, bm: 'Cabaran Membaca Mini', en: 'Mini Reading Challenge', icon: '🏆', color: 'from-yellow-400 to-orange-500' }
+    ];
+
+    function pickAntiRepeat(pool, keyFn) {
+      let avail = pool.filter(item => !recentKeys.includes(keyFn(item)));
+      if (avail.length === 0) { recentKeys = recentKeys.slice(-2); avail = pool; }
+      const chosen = avail[Math.floor(Math.random() * avail.length)];
+      recentKeys.push(keyFn(chosen));
+      if (recentKeys.length > 10) recentKeys.shift();
+      return chosen;
+    }
+
+    function generateGameQ() {
+      buildTyped = [];
+      const shuffle = a => [...a].sort(() => Math.random() - 0.5);
+      const phonemes = gameLang === 'bm' ? ALL_BM_PHONEMES : ALL_EN_PHONEMES;
+      const words = gameLang === 'bm' ? BM_WORDS : EN_WORDS;
+      const optCount = gameDiff === 'mudah' ? 3 : gameDiff === 'sederhana' ? 4 : 5;
+      const langCode = gameLang === 'bm' ? 'ms' : 'en';
+
+      if (activeGameId === 1 || activeGameId === 2) {
+        const target = pickAntiRepeat(phonemes, x => x.id);
+        let distractors = [];
+        if (gameDiff === 'cabaran' && SMART_DISTRACTORS[target.sym]) {
+          distractors = phonemes.filter(p => SMART_DISTRACTORS[target.sym].includes(p.sym));
+        }
+        const others = shuffle(phonemes.filter(p => p.id !== target.id && !distractors.includes(p)));
+        const opts = shuffle([target, ...distractors, ...others].slice(0, optCount));
+        gameQ = { type: 'phoneme', target, opts };
+        setTimeout(() => AudioEngine.speak(target.speak, langCode), 250);
+      } else if (activeGameId === 3) {
+        const target = pickAntiRepeat(words, x => x.word);
+        const missing = target.word[0];
+        let smart = (gameDiff === 'cabaran' && SMART_DISTRACTORS[missing]) ? SMART_DISTRACTORS[missing] : [];
+        const rest = shuffle(phonemes.map(p => p.sym).filter(s => s.length === 1 && s !== missing && !smart.includes(s)));
+        const opts = shuffle([missing, ...smart, ...rest].slice(0, optCount));
+        gameQ = { type: 'missing', target, missing, opts };
+        setTimeout(() => AudioEngine.speak(target.word, langCode), 250);
+      } else if (activeGameId === 4) {
+        const target = pickAntiRepeat(words, x => x.word);
+        const opts = shuffle([target, ...shuffle(words.filter(w => w.word !== target.word)).slice(0, optCount - 1)]);
+        gameQ = { type: 'blend', target, opts };
+        setTimeout(() => AudioEngine.speakBlendSequence(target.speakParts || target.parts, target.word, langCode), 250);
+      } else if (activeGameId === 5) {
+        const target = pickAntiRepeat(words, x => x.word);
+        const extra = gameDiff === 'cabaran' ? [phonemes[Math.floor(Math.random() * 8)].sym] : [];
+        gameQ = { type: 'build', target, tiles: shuffle([...target.parts, ...extra]) };
+        setTimeout(() => AudioEngine.speak(target.word, langCode), 250);
+      } else {
+        const target = pickAntiRepeat(words, x => x.word);
+        const opts = shuffle([target, ...shuffle(words.filter(w => w.word !== target.word)).slice(0, optCount - 1)]);
+        gameQ = { type: activeGameId === 7 ? 'read-match' : 'pic', target, opts };
+        if (activeGameId !== 7) setTimeout(() => AudioEngine.speak(target.word, langCode), 250);
+      }
+    }
+
+    function answerGame(ok) {
+      if (ok) {
+        awardStars(gameDiff === 'cabaran' ? 2 : 1);
+        if (activeGameId === 8 && gameRound >= 8) {
+          showToast('Tahniah! 8 Pusingan Cabaran Selesai! 🏆', 'success');
+          activeGameId = null; render(); return;
+        }
+        gameRound++;
+        setTimeout(() => { generateGameQ(); render(); }, 800);
+      } else {
+        AudioEngine.playGentleTryAgain();
+        showToast(gameLang === 'bm' ? 'Cuba sekali lagi! Adik boleh!' : 'You can do it! Try again!', 'warm');
+      }
+    }
+
+    function renderGames() {
+      if (activeGameId) {
+        const g = GAMES.find(x => x.id === activeGameId);
+        const q = gameQ;
+        const lc = gameLang === 'bm' ? 'ms' : 'en';
+        let body = '';
+
+        if (q.type === 'phoneme') {
+          body = `
+            <h2 class="font-display text-2xl font-bold mb-3">${gameLang === 'bm' ? 'Dengar & pilih bunyi yang betul!' : 'Listen & tap the matching sound!'}</h2>
+            <button onclick="AudioEngine.speak('${q.target.speak}','${lc}')" class="btn-bouncy mx-auto my-3 w-24 h-24 rounded-full bg-orange-500 text-white text-5xl flex items-center justify-center shadow-xl">🔊</button>
+            <div class="flex flex-wrap justify-center gap-3 mt-5">
+              ${q.opts.map(o => `<button onclick="answerGame(${o.id === q.target.id})" class="btn-bouncy w-24 h-24 rounded-3xl bg-amber-50 border-4 border-amber-200 font-display text-5xl font-bold text-slate-800 hover:border-orange-400">${o.sym}</button>`).join('')}
+            </div>
+          `;
+        } else if (q.type === 'missing') {
+          body = `
+            <h2 class="font-display text-2xl font-bold mb-2">${gameLang === 'bm' ? 'Cari huruf pertama yang hilang!' : 'Find the missing first sound!'}</h2>
+            <div class="text-6xl my-2">${q.target.emoji}</div>
+            <div class="font-display text-5xl font-bold tracking-widest my-2"><span class="text-orange-500 underline">_</span>${q.target.word.slice(1)}</div>
+            <button onclick="AudioEngine.speak('${q.target.word}','${lc}')" class="btn-bouncy px-5 py-2 rounded-full bg-sky-100 text-sky-700 font-bold mb-4">🔊 Dengar</button>
+            <div class="flex flex-wrap justify-center gap-3">
+              ${q.opts.map(ch => `<button onclick="answerGame('${ch}'==='${q.missing}')" class="btn-bouncy w-20 h-20 rounded-3xl bg-emerald-50 border-4 border-emerald-200 font-display text-4xl font-bold text-emerald-700">${ch}</button>`).join('')}
+            </div>
+          `;
+        } else if (q.type === 'blend') {
+          body = `
+            <h2 class="font-display text-2xl font-bold mb-3">${gameLang === 'bm' ? 'Gabung bunyi & pilih perkataan!' : 'Blend the sounds & pick the word!'}</h2>
+            <div class="flex justify-center gap-2 my-3">${q.target.parts.map(pt => `<span class="px-4 py-2 rounded-2xl bg-violet-100 text-violet-700 font-display text-3xl font-bold">${pt}</span>`).join('<span class="text-2xl font-bold self-center">+</span>')}</div>
+            <button onclick="AudioEngine.speakBlendSequence(['${(q.target.speakParts || q.target.parts).join("','")}'],'${q.target.word}','${lc}')" class="btn-bouncy px-6 py-2.5 rounded-full bg-violet-500 text-white font-bold shadow mb-5">🔊 Dengar Gabungan</button>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              ${q.opts.map(o => `<button onclick="answerGame('${o.word}'==='${q.target.word}')" class="btn-bouncy p-4 rounded-3xl bg-white border-4 border-violet-200 flex flex-col items-center"><span class="text-4xl mb-1">${o.emoji}</span><span class="font-display text-2xl font-bold">${o.word}</span></button>`).join('')}
+            </div>
+          `;
+        } else if (q.type === 'build') {
+          body = `
+            <h2 class="font-display text-2xl font-bold mb-2">${gameLang === 'bm' ? 'Susun blok untuk bina perkataan!' : 'Tap blocks to build the word!'}</h2>
+            <div class="text-6xl my-2">${q.target.emoji}</div>
+            <button onclick="AudioEngine.speak('${q.target.word}','${lc}')" class="btn-bouncy px-5 py-2 rounded-full bg-pink-100 text-pink-700 font-bold mb-4">🔊 Dengar</button>
+            <div class="min-h-[4rem] max-w-sm mx-auto rounded-2xl bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center font-display text-4xl font-bold text-pink-600 mb-5">${buildTyped.join('') || '<span class="text-slate-400 text-lg">Tekan blok...</span>'}</div>
+            <div class="flex justify-center gap-3 flex-wrap">
+              ${q.tiles.map(t => `<button onclick="buildTyped.push('${t}');if(buildTyped.join('')==='${q.target.word}'){answerGame(true)}else if(buildTyped.length>=${q.target.parts.length}){AudioEngine.playGentleTryAgain();showToast('Cuba susun semula!','warm');buildTyped=[]}render()" class="btn-bouncy px-6 py-3.5 rounded-2xl bg-pink-500 text-white font-display text-3xl font-bold shadow">${t}</button>`).join('')}
+              <button onclick="buildTyped=[];render()" class="btn-bouncy px-4 py-3.5 rounded-2xl bg-slate-200 font-bold">↺</button>
+            </div>
+          `;
+        } else {
+          body = `
+            <h2 class="font-display text-2xl font-bold mb-3">${q.type === 'read-match' ? (gameLang === 'bm' ? 'Baca & pilih gambar!' : 'Read & pick the picture!') : (gameLang === 'bm' ? 'Dengar & pilih gambar!' : 'Listen & choose the picture!')}</h2>
+            ${q.type === 'read-match' ? `<div class="font-display text-5xl font-bold text-indigo-600 my-3">${q.target.word}</div>` : `<button onclick="AudioEngine.speak('${q.target.word}','${lc}')" class="btn-bouncy mx-auto my-3 px-7 py-3.5 rounded-full bg-teal-500 text-white font-display text-2xl font-bold shadow-lg">🔊 Dengar</button>`}
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-lg mx-auto mt-4">
+              ${q.opts.map(o => `<button onclick="answerGame('${o.word}'==='${q.target.word}')" class="btn-bouncy p-5 rounded-3xl bg-white border-4 border-sky-200 hover:border-orange-400 text-6xl">${o.emoji}</button>`).join('')}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="activeGameId=null;render()" class="btn-bouncy bg-white border-2 border-purple-200 text-purple-600 px-4 py-2 rounded-2xl font-extrabold">← Semua Game</button>
+            <span class="font-display font-bold text-slate-700">${gameLang === 'bm' ? g.bm : g.en}</span>
+            <span class="bg-amber-100 text-amber-800 px-3 py-1 rounded-full font-extrabold text-xs">Pusingan ${gameRound}${activeGameId === 8 ? '/8' : ''}</span>
+          </div>
+          <div class="bg-white rounded-[2rem] p-6 shadow-lg border border-purple-100 text-center">${body}</div>
+        `;
+      }
+
+      return `
+        ${renderTopBar('Permainan Fonik (Anti-Ulang)', 'home')}
+        <div class="flex flex-wrap justify-center gap-2 mb-5">
+          <button onclick="gameLang='bm';render()" class="btn-bouncy px-5 py-2 rounded-full font-extrabold text-sm ${gameLang === 'bm' ? 'bg-orange-500 text-white shadow' : 'bg-white border'}">🇲🇾 Bahasa Melayu</button>
+          <button onclick="gameLang='en';render()" class="btn-bouncy px-5 py-2 rounded-full font-extrabold text-sm ${gameLang === 'en' ? 'bg-sky-500 text-white shadow' : 'bg-white border'}">🇬🇧 English</button>
+          <span class="mx-1 text-slate-300">|</span>
+          ${['mudah', 'sederhana', 'cabaran'].map(d => `
+            <button onclick="gameDiff='${d}';render()" class="btn-bouncy px-4 py-2 rounded-full font-extrabold text-xs uppercase ${gameDiff === d ? 'bg-purple-600 text-white shadow' : 'bg-white border text-slate-600'}">${d}</button>
+          `).join('')}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          ${GAMES.map(g => `
+            <button onclick="activeGameId=${g.id};gameRound=1;recentKeys=[];generateGameQ();render()" class="btn-bouncy bevel-card text-left bg-gradient-to-br ${g.color} border-black/15 text-white rounded-3xl p-5 flex items-center gap-4">
+              <div class="w-14 h-14 rounded-2xl bg-white/25 flex items-center justify-center text-3xl shrink-0">${g.icon}</div>
+              <div>
+                <div class="text-xs font-extrabold opacity-80 uppercase">Game ${g.id} • ${gameDiff}</div>
+                <h3 class="font-display text-xl font-bold">${gameLang === 'bm' ? g.bm : g.en}</h3>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       12. BONUS FEATURES (#1 TRACE, #2 SANDBOX, #3 FLASHCARDS, #4 STICKERS, #5 CERT)
+       ========================================================================= */
+
+    // BONUS #1: PAPAN SURIH HURUF (TRACE & BUNYI)
+    let traceIdx = 0;
+    let traceColor = '#FF8A3D';
+
+    function renderTrace() {
+      const ph = ALL_BM_PHONEMES[traceIdx % ALL_BM_PHONEMES.length];
+      setTimeout(() => initTraceCanvas(ph.sym), 50);
+      return `
+        ${renderTopBar('Papan Surih Huruf (Trace & Bunyi)', 'home')}
+        <div class="bg-white rounded-[2rem] p-5 shadow-lg border border-emerald-100 text-center">
+          <div class="flex justify-center gap-1.5 flex-wrap mb-4">
+            ${ALL_BM_PHONEMES.slice(0, 18).map((it, i) => `
+              <button onclick="traceIdx=${i};AudioEngine.speak('${it.speak}','ms');render()" class="btn-bouncy w-10 h-10 rounded-xl font-display font-bold text-lg ${i === traceIdx ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700'}">${it.sym}</button>
+            `).join('')}
+          </div>
+          <div class="relative max-w-md mx-auto border-4 border-dashed border-emerald-300 rounded-3xl overflow-hidden bg-white">
+            <canvas id="trace-canvas" width="400" height="320" class="w-full h-72 cursor-crosshair"></canvas>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-3 mt-4">
+            ${['#FF8A3D', '#38BDF8', '#22C55E', '#A855F7', '#EC4899'].map(c => `
+              <button onclick="traceColor='${c}';render()" class="w-9 h-9 rounded-full border-4 ${traceColor === c ? 'border-slate-800 scale-110' : 'border-white shadow'}" style="background:${c}"></button>
+            `).join('')}
+            <button onclick="AudioEngine.speak('${ph.speak}','ms')" class="btn-bouncy px-5 py-2.5 rounded-2xl bg-orange-500 text-white font-bold">🔊 Bunyi ${ph.cue}</button>
+            <button onclick="initTraceCanvas('${ph.sym}')" class="btn-bouncy px-5 py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-bold">🧹 Padam</button>
+            <button onclick="awardStars(1,'Cantiknya tulisan adik! ⭐')" class="btn-bouncy px-5 py-2.5 rounded-2xl bg-emerald-500 text-white font-bold">✓ Siap!</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function initTraceCanvas(letter) {
+      const canvas = document.getElementById('trace-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // Draw guide outline
+      ctx.font = 'bold 210px Fredoka, Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#F1F5F9';
+      ctx.fillText(letter, canvas.width / 2, canvas.height / 2 + 12);
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 3;
+      ctx.strokeText(letter, canvas.width / 2, canvas.height / 2 + 12);
+      ctx.setLineDash([]);
+
+      let drawing = false;
+      const getPos = e => {
+        const r = canvas.getBoundingClientRect();
+        const t = e.touches ? e.touches[0] : e;
+        return { x: (t.clientX - r.left) * (canvas.width / r.width), y: (t.clientY - r.top) * (canvas.height / r.height) };
+      };
+      const start = e => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+      const move = e => {
+        if (!drawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.strokeStyle = traceColor;
+        ctx.lineWidth = 18;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      };
+      const end = () => { drawing = false; };
+      canvas.onmousedown = start; canvas.onmousemove = move; canvas.onmouseup = end;
+      canvas.ontouchstart = start; canvas.ontouchmove = move; canvas.ontouchend = end;
+    }
+
+    // BONUS #2: KOTAK GABUNG BUNYI BEBAS (BLENDING SANDBOX)
+    let sbCons = 'b';
+    let sbVowel = 'a';
+    const SB_CONS = ['b', 'c', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'w', 'y', 'z'];
+    const SB_VOWELS = ['a', 'i', 'u', 'e', 'o'];
+
+    function renderSandbox() {
+      const syl = sbCons + sbVowel;
+      return `
+        ${renderTopBar('Kotak Gabung Bunyi Bebas', 'home')}
+        <div class="bg-white rounded-[2rem] p-6 shadow-lg border border-sky-100 text-center">
+          <div class="flex items-center justify-center gap-3 sm:gap-5 my-4">
+            <div class="w-24 h-24 rounded-3xl bg-sky-100 text-sky-700 font-display text-6xl font-bold flex items-center justify-center">${sbCons}</div>
+            <span class="text-3xl font-black text-slate-400">+</span>
+            <div class="w-24 h-24 rounded-3xl bg-orange-100 text-orange-600 font-display text-6xl font-bold flex items-center justify-center">${sbVowel}</div>
+            <span class="text-3xl font-black text-slate-400">=</span>
+            <button onclick="AudioEngine.speak('${syl}','ms')" class="btn-bouncy w-32 h-24 rounded-3xl bg-gradient-to-br from-emerald-400 to-green-500 text-white font-display text-6xl font-bold flex items-center justify-center shadow-lg">${syl}</button>
+          </div>
+          <button onclick="AudioEngine.speakBlendSequence(['${sbCons}eh','${sbVowel}','${syl}'],'${syl}','ms')" class="btn-bouncy px-8 py-3.5 rounded-full bg-orange-500 text-white font-display text-xl font-bold shadow mb-6">🔊 Dengar Gabungan (${syl})</button>
+          <div class="text-left mb-4">
+            <div class="text-xs font-extrabold text-sky-600 uppercase mb-2">1. Pilih Konsonan</div>
+            <div class="flex flex-wrap gap-2">
+              ${SB_CONS.map(c => `<button onclick="sbCons='${c}';AudioEngine.speak('${c + sbVowel}','ms');render()" class="btn-bouncy w-12 h-12 rounded-2xl font-display text-2xl font-bold ${sbCons === c ? 'bg-sky-500 text-white shadow' : 'bg-slate-100 text-slate-700'}">${c}</button>`).join('')}
+            </div>
+          </div>
+          <div class="text-left">
+            <div class="text-xs font-extrabold text-orange-600 uppercase mb-2">2. Pilih Vokal</div>
+            <div class="flex flex-wrap gap-2">
+              ${SB_VOWELS.map(v => `<button onclick="sbVowel='${v}';AudioEngine.speak('${sbCons + v}','ms');render()" class="btn-bouncy w-14 h-12 rounded-2xl font-display text-2xl font-bold ${sbVowel === v ? 'bg-orange-500 text-white shadow' : 'bg-slate-100 text-slate-700'}">${v}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // BONUS #3: MOD KAD IMBAS IBU BAPA (FLASHCARD MODE)
+    let fcLang = 'bm';
+    let fcIdx = 0;
+    function renderFlashcards() {
+      const list = fcLang === 'bm' ? ALL_BM_PHONEMES : ALL_EN_PHONEMES;
+      const item = list[fcIdx % list.length];
+      const lc = fcLang === 'bm' ? 'ms' : 'en';
+      return `
+        ${renderTopBar('Mod Kad Imbas Ibu Bapa', 'home')}
+        <div class="flex justify-center gap-2 mb-4">
+          <button onclick="fcLang='bm';fcIdx=0;render()" class="px-5 py-2 rounded-full font-bold text-sm ${fcLang === 'bm' ? 'bg-orange-500 text-white' : 'bg-white border'}">Bahasa Melayu</button>
+          <button onclick="fcLang='en';fcIdx=0;render()" class="px-5 py-2 rounded-full font-bold text-sm ${fcLang === 'en' ? 'bg-sky-500 text-white' : 'bg-white border'}">English</button>
+        </div>
+        <div onclick="AudioEngine.speak('${item.speak}','${lc}')" class="bg-white rounded-[2.5rem] p-10 shadow-xl border-4 border-amber-200 text-center cursor-pointer btn-bouncy max-w-lg mx-auto">
+          <div class="font-display text-[9rem] leading-none font-bold text-slate-800">${item.sym}</div>
+          <div class="mt-4 text-xl font-extrabold text-orange-500">Bunyi: ${item.cue}</div>
+          <div class="mt-2 text-4xl">${item.emoji} <span class="font-display text-2xl text-slate-600">${item.ex}</span></div>
+        </div>
+        <div class="flex justify-center items-center gap-4 mt-6">
+          <button onclick="fcIdx=(fcIdx-1+${list.length})%${list.length};render()" class="btn-bouncy px-7 py-3.5 rounded-2xl bg-white border-2 font-bold text-lg shadow-sm">← Sebelum</button>
+          <button onclick="AudioEngine.speak('${item.speak}','${lc}')" class="btn-bouncy px-7 py-3.5 rounded-2xl bg-orange-500 text-white font-bold text-lg shadow">🔊 Bunyi</button>
+          <button onclick="fcIdx=(fcIdx+1)%${list.length};render()" class="btn-bouncy px-7 py-3.5 rounded-2xl bg-white border-2 font-bold text-lg shadow-sm">Seterusnya →</button>
+        </div>
+      `;
+    }
+
+    // BONUS #4: KOLEKSI PELEKAT HAIWAN MALAYSIA
+    function renderStickers() {
+      const p = getActiveProfile();
+      return `
+        ${renderTopBar('Pelekat Haiwan Malaysia', 'home')}
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          ${MALAYSIA_STICKERS.map(st => {
+            const owned = (p.unlockedStickers || []).includes(st.id);
+            return `
+              <div class="bevel-card rounded-3xl p-4 text-center ${owned ? 'bg-white border-pink-200' : 'bg-slate-100 border-slate-200'}">
+                <div class="text-6xl mb-2 ${owned ? '' : 'grayscale opacity-40'}">${st.emoji}</div>
+                <h3 class="font-display font-bold text-slate-800">${st.name}</h3>
+                <p class="text-xs text-slate-500 mt-1">${owned ? st.fact : `Perlukan ${st.cost} ⭐`}</p>
+                ${owned
+                  ? `<span class="inline-block mt-3 px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-extrabold">✓ Dimiliki</span>`
+                  : `<button onclick="unlockSticker('${st.id}',${st.cost})" class="mt-3 btn-bouncy px-4 py-1.5 rounded-full bg-orange-500 text-white text-xs font-extrabold shadow">Buka (${st.cost} ⭐)</button>`}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function unlockSticker(id, cost) {
+      const p = getActiveProfile();
+      if (p.stars < cost) return showToast(`Kumpul ${cost - p.stars} bintang lagi ya! ⭐`, 'warm');
+      p.stars -= cost;
+      p.unlockedStickers = p.unlockedStickers || [];
+      p.unlockedStickers.push(id);
+      saveState();
+      AudioEngine.playSuccess();
+      launchConfetti();
+      showToast('Pelekat baru dibuka! 🎉', 'success');
+      render();
+    }
+
+    // BONUS #5: SIJIL MINI DIGITAL
+    function renderCertificate() {
+      const p = getActiveProfile();
+      return `
+        ${renderTopBar('Sijil Mini Digital', 'home')}
+        <div class="bg-white rounded-[2rem] p-8 sm:p-10 shadow-xl border-8 border-double border-amber-400 text-center max-w-2xl mx-auto">
+          <div class="w-24 h-24 mx-auto mb-2">${BUBU_SVG('clapping')}</div>
+          <div class="text-xs font-extrabold tracking-widest uppercase text-amber-600">LITTLE GENIUS • KURIKULUM PRASEKOLAH 2026</div>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-slate-800 mt-2">SIJIL PENGHARGAAN</h2>
+          <p class="text-slate-500 font-semibold mt-2">Dianugerahkan kepada</p>
+          <div class="font-display text-4xl sm:text-5xl font-bold text-orange-500 my-3">${p.avatar} ${p.name}</div>
+          <p class="text-slate-600 font-semibold max-w-md mx-auto">
+            Kerana usaha gigih mendengar bunyi, menggabung suku kata, dan mengumpul <strong>${p.stars} Bintang ⭐</strong> serta menguasai <strong>${p.bmMastered.length} bunyi Bahasa Melayu</strong> & <strong>${p.enMastered.length} bunyi English</strong>!
+          </p>
+          <div class="mt-6 flex justify-center gap-3 no-print">
+            <button onclick="window.print()" class="btn-bouncy px-7 py-3 rounded-full bg-orange-500 text-white font-display font-bold shadow-lg">🖨️ Cetak / Simpan Sijil</button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       13. PARENT DASHBOARD (1-FEMALE VOICE SELECTOR + PROGRESS + REPORTS)
+       ========================================================================= */
+    function renderParent() {
+      const p = getActiveProfile();
+      const voices = AudioEngine.voices || [];
+      const totalMins = Object.values(p.dailyMinutes).reduce((a, b) => a + b, 0);
+
+      return `
+        <div class="flex items-center justify-between mb-5 no-print">
+          <button onclick="navigate('home')" class="btn-bouncy bg-white border-2 border-slate-200 px-4 py-2 rounded-2xl font-bold">← Mod Kanak-kanak</button>
+          <h1 class="font-display text-xl sm:text-2xl font-bold">👨‍👩‍👧 Ruang Ibu Bapa</h1>
+          <button onclick="window.print()" class="btn-bouncy bg-sky-500 text-white px-4 py-2 rounded-2xl font-bold text-sm shadow">🖨️ Cetak Laporan</button>
+        </div>
+
+        <!-- 1-Female Voice Selector & Test -->
+        <div class="bg-white p-5 rounded-3xl shadow-sm border border-orange-100 mb-5 no-print">
+          <h3 class="font-display text-lg font-bold text-slate-800 mb-2">🔊 Kunci 1 Suara Perempuan (Jelas & Perlahan)</h3>
+          <p class="text-xs text-slate-500 mb-3">Aplikasi ini mengunci 1 suara perempuan sahaja supaya anak tidak keliru. Anda boleh pilih suara perempuan paling jelas pada peranti ini:</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-extrabold text-orange-600 uppercase">Suara Bahasa Melayu</label>
+              <div class="flex gap-2 mt-1">
+                <select onchange="appState.lockedVoiceNameBM=this.value;saveState()" class="flex-1 p-2.5 rounded-xl border border-slate-200 text-sm font-bold">
+                  <option value="">Auto (Perempuan Terbaik)</option>
+                  ${voices.map(v => `<option value="${v.name}" ${v.name === appState.lockedVoiceNameBM ? 'selected' : ''}>${v.name} (${v.lang})</option>`).join('')}
+                </select>
+                <button onclick="AudioEngine.speak('Hai, jom dengar bunyi huruf dengan jelas dan perlahan!','ms')" class="px-4 py-2 rounded-xl bg-orange-500 text-white font-bold text-sm">Uji</button>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-extrabold text-sky-600 uppercase">English Voice</label>
+              <div class="flex gap-2 mt-1">
+                <select onchange="appState.lockedVoiceNameEN=this.value;saveState()" class="flex-1 p-2.5 rounded-xl border border-slate-200 text-sm font-bold">
+                  <option value="">Auto (Best Female)</option>
+                  ${voices.map(v => `<option value="${v.name}" ${v.name === appState.lockedVoiceNameEN ? 'selected' : ''}>${v.name} (${v.lang})</option>`).join('')}
+                </select>
+                <button onclick="AudioEngine.speak('Hello! Let us listen to the pure sounds slowly and clearly!','en')" class="px-4 py-2 rounded-xl bg-sky-500 text-white font-bold text-sm">Test</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress Summary -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+          <div class="bg-white p-4 rounded-2xl border"><div class="text-xs font-bold text-slate-400">PROFIL</div><div class="font-display text-xl font-bold mt-1">${p.avatar} ${p.name}</div></div>
+          <div class="bg-white p-4 rounded-2xl border"><div class="text-xs font-bold text-slate-400">MASA MINGGUAN</div><div class="font-display text-xl font-bold text-emerald-600 mt-1">${totalMins} min</div></div>
+          <div class="bg-white p-4 rounded-2xl border"><div class="text-xs font-bold text-slate-400">BM DIKUASAI</div><div class="font-display text-xl font-bold text-orange-500 mt-1">${p.bmMastered.length}/${ALL_BM_PHONEMES.length}</div></div>
+          <div class="bg-white p-4 rounded-2xl border"><div class="text-xs font-bold text-slate-400">ENGLISH</div><div class="font-display text-xl font-bold text-sky-500 mt-1">${p.enMastered.length}/${ALL_EN_PHONEMES.length}</div></div>
+        </div>
+
+        <!-- Manual Offline Completion -->
+        <div class="bg-white p-5 rounded-3xl border mb-5">
+          <h3 class="font-display text-lg font-bold mb-3">✅ Pengesahan Manual (Luar Talian)</h3>
+          <div class="text-xs font-extrabold text-orange-600 uppercase mb-2">Bahasa Melayu</div>
+          <div class="flex flex-wrap gap-1.5 mb-4">
+            ${ALL_BM_PHONEMES.map(ph => {
+              const ok = p.bmMastered.includes(ph.id);
+              return `<button onclick="toggleMaster('bm','${ph.id}')" class="px-3 py-1.5 rounded-xl font-bold text-sm ${ok ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600'}">${ph.sym}</button>`;
+            }).join('')}
+          </div>
+          <div class="text-xs font-extrabold text-sky-600 uppercase mb-2">English Phonics</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${ALL_EN_PHONEMES.map(ph => {
+              const ok = p.enMastered.includes(ph.id);
+              return `<button onclick="toggleMaster('en','${ph.id}')" class="px-3 py-1.5 rounded-xl font-bold text-sm ${ok ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-600'}">${ph.sym}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- Privacy Toggle -->
+        <div class="bg-white p-5 rounded-3xl border no-print">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="font-bold text-sm text-slate-700">Kebenaran Mikrofon / Rakaman Suara (Tempatan Sahaja)</span>
+            <input type="checkbox" ${appState.voiceConsent ? 'checked' : ''} onchange="appState.voiceConsent=this.checked;saveState()" class="w-5 h-5 accent-emerald-500" />
+          </label>
+        </div>
+      `;
+    }
+
+    function toggleMaster(lang, id) {
+      const p = getActiveProfile();
+      const list = lang === 'bm' ? p.bmMastered : p.enMastered;
+      const idx = list.indexOf(id);
+      if (idx > -1) list.splice(idx, 1); else list.push(id);
+      saveState(); render();
+    }
+
+    /* =========================================================================
+       14. MAIN RENDER & BOOT
+       ========================================================================= */
+    function render() {
+      const app = document.getElementById('app');
+      switch (currentRoute) {
+        case 'daily': app.innerHTML = renderDaily(); break;
+        case 'bm-map': app.innerHTML = renderBMMap(); break;
+        case 'bm-stage': app.innerHTML = renderBMStage(); break;
+        case 'en-map': app.innerHTML = renderENMap(); break;
+        case 'en-group': app.innerHTML = renderENGroup(); break;
+        case 'games': app.innerHTML = renderGames(); break;
+        case 'trace': app.innerHTML = renderTrace(); break;
+        case 'sandbox': app.innerHTML = renderSandbox(); break;
+        case 'flashcards': app.innerHTML = renderFlashcards(); break;
+        case 'stickers': app.innerHTML = renderStickers(); break;
+        case 'certificate': app.innerHTML = renderCertificate(); break;
+        case 'parent': app.innerHTML = renderParent(); break;
+        default: app.innerHTML = renderHome();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      AudioEngine.initVoices();
+      render();
+    });
+  </script>
+</body>
+</html>
